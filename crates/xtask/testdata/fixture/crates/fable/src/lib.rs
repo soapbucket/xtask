@@ -1,0 +1,1 @@
+//! The fable fixture crate.

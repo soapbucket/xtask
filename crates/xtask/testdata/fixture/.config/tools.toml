@@ -1,0 +1,25 @@
+# tool = "*", in the tier that first needs it. Versions are not pinned (#6163): any installed
+# version runs, and `cargo xtask doctor` reports the one it finds. Only cargo-nextest is required:
+# a step whose other tool is missing is skipped with its install command, and doctor only warns.
+# A tool no step runs is not listed until one does. sccache is the builder image's compiler
+# wrapper, installed in docker/Dockerfile.builder and checked there by builder_hygiene, so it is
+# deliberately absent: scripts/setup.sh installs every tool in this file (#2969).
+
+# `check pr`: the `test` step runs nextest; the hygiene step and the xtask tests run taplo and
+# typos (repo_hygiene_files) and cargo vet (vet_counts_print).
+[pr] # a trailing comment on a header is legal TOML
+cargo-vet = "*"
+taplo-cli = "*"
+typos-cli = "*"
+cargo-nextest = "*"
+
+# `check batch`: run on every batch. cargo-about also runs in `check pr` when Cargo.lock or the
+# notices inputs change (#1709); without it that step is skipped with the install command.
+[batch]
+cargo-about = "*"
+cargo-deny = "*"
+
+# `check batch --mutants` and `--fuzz` (D167).
+[on-demand]
+cargo-mutants = "*"
+cargo-fuzz = "*"

@@ -1,0 +1,13 @@
+# A synthetic workspace the xtask tests plan gates for. It is never built: the tests read its
+# manifest, its crate graph and its config files.
+[workspace]
+resolver = "3"
+members = ["crates/fable", "crates/sprout", "crates/nimbus", "crates/ember", "crates/ivy"]
+default-members = ["crates/fable", "crates/sprout", "crates/nimbus"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"

@@ -1,0 +1,245 @@
+# A made-up manifest in the step-args layout that sets every key the layout accepts, the
+# schema 1 keys its `[repo]`, `[paths]` and `[packages]` tables take included. The
+# `step_args_manifest` tests load it through every command that reads the manifest, and check
+# that it sets each key the loader knows, so a key the loader adds lands here too.
+
+[repo]
+default_base = "origin/trunk"
+nightly_toolchain = ".config/nightly-toolchain"
+heavy_tests = ".config/heavy-tests.toml"
+main = "origin/trunk"
+batch_base = "origin/batch/base"
+batch_base_cmd = ["python3", "-I", "scripts/kit/work.py", "batch-base"]
+batch_base_publish = "python3 -I scripts/kit/work.py batch-base --publish"
+env_prefix = "MEADOW"
+test_cache = { dir = "/var/lib/meadow/test-cache", user = "meadow-gate", launcher = "/usr/local/libexec/meadow-standalone" }
+seeds = { env = "MEADOW_SEEDS", default = 50 }
+batch_memory_gib = 64
+worktree_throwaway = ["ws-"]
+
+[paths]
+root_config = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
+api_files = ["spec/api.yaml"]
+notices_inputs = ["Cargo.lock", "about.toml"]
+durability_globs = ["crates/wisp/*", "crates/hearth/src/commit*"]
+durability_tokens = ["atomic", "commit"]
+format_prefixes = ["crates/fable/", "fuzz/"]
+review_pack = "scripts/kit/review_pack.py"
+tools = ".config/tools.toml"
+nightly = ".config/nightly-toolchain"
+heavy_tests = ".config/heavy-tests.toml"
+command_page = "docs/commands.md"
+link_allowlist = "docs/link-allowlist.txt"
+bench_outputs = ["docs/measurements"]
+experiments = "labs"
+experiment_inputs = ["src/**", "tests/**", "Cargo.toml", "Cargo.lock", "build.rs"]
+factory_env = "scripts/kit/env.sh"
+dockerfile = "container/Dockerfile"
+cache_inputs = ["scripts/kit/env.sh"]
+doc_ref_markers = ["docs", "spec"]
+path_markers = ["scripts", "container", "labs"]
+ref_files = [".dockerignore"]
+unscoped = ["docs/**", "labs/**", "**/*.md", "spec/**", "container/**"]
+scripts = ["scripts/**/*.py", "scripts/**/*.sh"]
+full_train = ["crates/kit/**"]
+xtask_pin = ".config/kit-pin.toml"
+xtask_pin_companions = ["scripts/kit/shim/**"]
+xtask_parity = { pr = ".config/plans/pr.txt", all = ".config/plans/all.txt", batch = ".config/plans/batch.txt" }
+
+[packages]
+store = "sprout"
+store_features = "sprout/s3"
+fuzz = "fable-fuzz"
+product = { package = "nimbus", bin = "serverd" }
+feature_build = { package = "hearth", feature = "hosted-probe" }
+testing_unifiers = ["ember"]
+train_pr = ["ivy"]
+cache_sibling_walkers = ["fable"]
+build_script_ok = ["fable"]
+inputs = { kit = [".config/heavy-tests.toml", "fuzz/**"] }
+inventory_tests = ["inventory::complete"]
+
+[[packages.train_deferred]]
+binary = "ivy::it"
+test = "quarry::latency::pins_32_parcels"
+stand_in = "quarry::latency::pins_8_parcels"
+
+[gate]
+schedule = "warm"
+split = 2
+lint_cache_gib = 8
+step_secs = { "fmt" = 20.0 }
+train_host = { cpus = 32, arch = "aarch64" }
+debug_info = false
+per_crate_compile = "divergent"
+doctests = "found"
+beside = { cpus = 4, memory_gib = 16 }
+
+[forward]
+package = "ember"
+release = ["host-probe"]
+commands = [
+  { usage = "demo list|all|<name>", summary = "Runs the demos" },
+  { usage = "host-probe [--out FILE]", summary = "Measures the host" },
+  { usage = "page-check [--check]", summary = "Checks the generated pages", package = "kit" },
+]
+
+[checker]
+package = "kit"
+instr_pins = "docs/instr-pins.toml"
+forward = ["page-check"]
+
+[fuzz]
+delegated = ["crates/fable/src"]
+memory_heavy = ["frame"]
+
+[e2e]
+forward = ["demo", "host-probe", "instr"]
+
+[defer]
+steps = ["release-check"]
+
+[deadlines.shell]
+env = "XTASK_SHELL_STEP_DEADLINE_SECS"
+secs = 600
+
+[deadlines.test]
+env = "XTASK_TEST_STEP_DEADLINE_SECS"
+secs = 3600
+
+[deadlines.open]
+env = "XTASK_OPEN_STEP_DEADLINE_SECS"
+
+[[step]]
+name = "fmt"
+lane = "detached"
+deadline = "none"
+rules = "include"
+[[step.args]]
+args = ["fmt", "--all", "--check"]
+
+[[step]]
+name = "page-check"
+lane = "detached"
+deadline = "none"
+rules = "include"
+precheck = true
+triggers = ["docs/**"]
+with_all = false
+[[step.args]]
+args = ["run", "-q", "-p", "kit", "--", "page-check", "--check"]
+
+[[step]]
+name = "command-table"
+lane = "detached"
+deadline = "none"
+rules = "include"
+in_process = "command-table"
+[[step.args]]
+args = []
+
+[[step]]
+name = "clippy"
+lane = "chain"
+deadline = "none"
+rules = "skip"
+[[step.args]]
+args = ["clippy", "{packages}", "{store_features}", "--all-targets", "--locked", "--", "-D", "warnings"]
+
+[[step]]
+name = "clippy-sprout-s3"
+lane = "beside"
+deadline = "none"
+rules = "skip"
+group = "clippy-sprout"
+[[step.args]]
+args = ["clippy", "--locked", "-p", "sprout", "--lib", "--no-default-features", "--features", "s3", "--", "-D", "warnings"]
+
+[[step]]
+name = "release-check"
+lane = "beside"
+deadline = "none"
+rules = "skip"
+fail_note = "release profile does not compile"
+target_dir = "release-beside"
+jobs = 4
+[[step.args]]
+args = ["check", "--release", "{packages}", "{store_features}", "--lib", "--locked"]
+
+[[step]]
+name = "doc"
+lane = "chain"
+deadline = "none"
+rules = "skip"
+rustdocflags = true
+[[step.args]]
+args = ["doc", "{packages_built}", "{store_features}", "--no-deps", "--locked"]
+
+[[step]]
+name = "test"
+lane = "chain"
+deadline = "test"
+rules = "skip"
+[[step.args]]
+when = "!tests_touched"
+args = ["nextest", "run", "--profile", "pr", "{packages_tested}", "{store_features}", "--locked", "{retry}", "{no_fail_fast}", "{filter}"]
+
+[[step]]
+name = "notices"
+lane = "detached"
+deadline = "none"
+rules = "in_process:notices"
+precheck = true
+triggers = ["Cargo.lock", "about.toml"]
+[[step.args]]
+args = ["xtask", "notices", "--check"]
+
+[[step]]
+name = "simd"
+lane = "chain"
+deadline = "shell"
+rules = "skip"
+triggers = ["crates/lanes/**"]
+when_contains = ["core::arch"]
+with_all = false
+[[step.args]]
+program = "scripts/simd.sh"
+args = ["{target}"]
+
+[[step]]
+name = "test-many-seeds"
+lane = "beside"
+deadline = "test"
+rules = "skip"
+passes = 1
+evidence = true
+seeds = true
+[[step.args]]
+args = ["test", "{shared_selection}", "--test", "it", "--", "--ignored", "seeds::many", "--exact"]
+
+[[step]]
+name = "build-stage"
+lane = "beside"
+deadline = "none"
+rules = "skip"
+[[step.args]]
+args = ["build", "--release", "--locked", "-p", "ember", "--bin", "stage"]
+
+[[step]]
+name = "instr"
+lane = "beside"
+deadline = "none"
+rules = "skip"
+after = "build-stage"
+[[step.args]]
+args = ["run", "--locked", "-p", "ember", "--", "instr"]
+
+[[step]]
+name = "demo"
+lane = "beside"
+deadline = "open"
+rules = "skip"
+after = "instr"
+reads = ["test-many-seeds"]
+[[step.args]]
+args = ["run", "--locked", "-p", "ember", "--", "demo", "all", "--seeds", "{seeds}", "--evidence", "target/xtask/batch-evidence"]

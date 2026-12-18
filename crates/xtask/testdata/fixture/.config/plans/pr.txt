@@ -1,0 +1,36 @@
+{"label":"fmt","tier":"pr:light","lane":"detached","status":"run","command":["cargo","fmt","--all","--check"],"note":null}
+{"label":"hygiene taplo","tier":"pr:light","lane":"detached","status":"run","command":["taplo","fmt","--check"],"note":null}
+{"label":"hygiene typos","tier":"pr:light","lane":"detached","status":"run","command":["typos"],"note":null}
+{"label":"command-table","tier":"pr:light","lane":"detached","status":"run","command":["xtask-in-process","command-table"],"note":null}
+{"label":"doc-links","tier":"pr:light","lane":"detached","status":"run","command":["xtask-in-process","doc-links"],"note":null}
+{"label":"clippy","tier":"pr:light","lane":"chain","status":"held","command":["cargo","clippy","--workspace","--all-targets","--locked","--","-D","warnings"],"note":null}
+{"label":"release-check","tier":"pr:light","lane":"chain","status":"held","command":["cargo","check","--release","--workspace","--lib","--bins","--tests","--locked"],"note":null}
+{"label":"doc","tier":"pr:light","lane":"chain","status":"held","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","--workspace","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test","tier":"pr:light","lane":"chain","status":"held","command":["cargo","nextest","run","--profile","pr","--workspace","--locked"],"note":null}
+{"label":"test-budget","tier":"pr:light","lane":"chain","status":"held","command":["xtask-in-process","test-budget"],"note":null}
+{"label":"test-doctests","tier":"pr:light","lane":"chain","status":"held","command":["cargo","test","--doc","--workspace","--locked"],"note":null}
+{"label":"simd-x86","tier":"pr:light","lane":"chain","status":"skipped","command":["cargo"],"note":"no x86 SIMD change"}
+pr-step: run fmt
+pr-step: run hygiene taplo
+pr-step: run hygiene typos
+pr-step: run command-table
+pr-step: run doc-links
+pr-step: held clippy
+pr-step: held release-check
+pr-step: held doc
+pr-step: held test
+pr-step: held test-budget
+pr-step: held test-doctests
+pr-step: skip simd-x86
+pr-identity: {"label":"fmt","state":"run","name":"fmt","target":null,"program":null,"args":["fmt","--all","--check"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"hygiene taplo","state":"run","name":"hygiene","target":"taplo","program":"taplo","args":["fmt","--check"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"hygiene typos","state":"run","name":"hygiene","target":"typos","program":"typos","args":[],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"command-table","state":"run","name":"command-table","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"command-table"}
+pr-identity: {"label":"doc-links","state":"run","name":"doc-links","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"doc-links"}
+pr-identity: {"label":"clippy","state":"held","name":"clippy","target":null,"program":null,"args":["clippy","--workspace","--all-targets","--locked","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"release-check","state":"held","name":"release-check","target":null,"program":null,"args":["check","--release","--workspace","--lib","--bins","--tests","--locked"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"doc","state":"held","name":"doc","target":null,"program":null,"args":["doc","--workspace","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+pr-identity: {"label":"test","state":"held","name":"test","target":null,"program":null,"args":["nextest","run","--profile","pr","--workspace","--locked"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"test-budget","state":"held","name":"test-budget","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"test-budget"}
+pr-identity: {"label":"test-doctests","state":"held","name":"test-doctests","target":null,"program":null,"args":["test","--doc","--workspace","--locked"],"rustdocflags":false,"in_process":null}
+pr-identity: {"label":"simd-x86","state":"skip","name":"simd-x86","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":null}

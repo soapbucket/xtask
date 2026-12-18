@@ -1,0 +1,163 @@
+# The heavy tier (#2711): tests over the 30 s per-test budget when run alone. `cargo xtask check pr`
+# leaves them out; `cargo xtask check heavy` runs exactly them nightly on main and at epic close (#3343; docs/testing.md).
+# `cargo xtask check batch` leaves them out too (#5615, Dec 13 2026): its test step uses the `pr` profile. One section per nextest
+# binary id, one `"test name" = "budget_s=<seconds> | reason"` line per test (#13): the budget is
+# the most the test may take when a merge runs it because the change adds or changes its entry,
+# and `check` refuses an entry without one. A reason gives the single-slot time, why
+# the test cannot fit, and its per-PR coverage as "per PR, <test name> <what it runs>".
+# If a test cannot have a stand-in, use "no per-PR stand-in: <why>".
+#
+# Times are single-slot (one test slot, Nov 17); a "loaded" figure is for context only. A test
+# belongs here when it is over 30 s alone: review enforces that budget from the author's
+# single-slot time, and `check pr` only warns past 30 s and flags past 90 s, never failing on
+# time, because load stretches a gate's wall time.
+
+["sprout"]
+"conformance::env::tests::fegura_purazi_all_deke" = "budget_s=180 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["sprout::it"]
+"file::guni_kebugo_under_an_dapave_key_all_bibane" = "budget_s=180 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"file::put_dizege_bato_on_kelogi_zudi_only_dovafe_lolona" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["aspen::it"]
+"authentication::zitose_nuru_muko_fosive_key_zuleva" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["nimbus"]
+"api::json_parse::tests::gemoga_dopode_and_dusuve" = "budget_s=420 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_memory_w0" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_memory_w10" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_memory_w200" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_memory_w1000" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_stub_w0" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_stub_w10" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_stub_w200" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemmas::kebi_gagu_tests::lane_cost_table_stub_w1000" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["nimbus::it"]
+"zena_ladiko_model::zena_ladiko_model_nono_full_mugafa" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"zena_lulobu_model::zena_lulobu_model_nono_on_every_peruta_with_two_bofe" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"zena_lulobu_model::zena_lulobu_model_nono_with_mipofi_zebivi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"zena_lulobu_model::zena_lulobu_model_nono_with_three_bofe" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_two_felulo::furupa_muko_every_bikivu_fusi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemma_model::lemma_basudo_model_zonu" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemma_model::lemma_basudo_model_zozi" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemma_model::lemma_basudo_model_luzega_tags_zonu" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemma_model::lemma_basudo_model_luzega_tags_zozi" = "budget_s=120 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"lemma_model::lemma_basudo_model_zebivi" = "budget_s=240 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"probe_godobe::dabe_an_ribi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"spline_intake::admitted_splines_solana_rosu_probes_full_rano" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["xtask::it"]
+"e2e_forward::fault_scan_invalid_window_reaches_the_typed_refusal" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"e2e_forward::forwarded_command_reaches_the_e2e_binary" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"workspace::no_unknown_lints" = "budget_s=180 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["ember::it"]
+"tour_m2::tour_zoru_when_the_reference_and_kefise_lupebo" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m2::a_zobodu_rovabu_dini_the_fagepo_rabo_and_muko_the_motufe_gumafo" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m6_spline::duti_vodu_giloge_the_siro" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m6_spline::todipa_pomu_row_givepe_the_reference" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m6_spline::any_tesu_putodu" = "budget_s=120 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m5::gc_row_fepafu_on_the_visi_ragavu" = "budget_s=420 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"tour_m1::small_run_fepafu_on_telu_purazi" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"baseline::paruga_at_mukuti_vato_from_gulu_gumafo_and_vilula_vozisa" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fatu_run::a_sofi_in_the_run_lobu_kusidu_the_simusa_povafa_the_rufu_geva" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"vafo_tenu::dobu_mivu_1000_kuneme_all_nine_ops" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"buta_putodu::putodu_2000_rore_bagi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["ember"]
+"demo::m6_spline::fera_vami::mock_zorefa_row_godi_for_kureke_before_its_fepafu" = "budget_s=630 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"demo::m2::tests::demo_build_does_not_replace_workspace_binary" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["quarry"]
+"snapshot::tests::boguni_mori_sasu_and_tesa" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["ivy::it"]
+"quarry::latency::fatu_preload_lugigo_are_bozoro_on_stub" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["fable::it"]
+"parcel_mepo_vuzu::zivaga_demati_nele_muno_fosu_under_every_cap_in_a_tenu" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["harbor::it"]
+"fabe_mipute_muno::fivepe_purala_gib_visi_vere_fosu_under_vute_muno_pin" = "budget_s=420 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_lemma_row_zige_fosu_under_guli_muno_pin" = "budget_s=630 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_raw_tag_sigo_fosu_under_guli_muno_pin" = "budget_s=150 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_pedi_fugadu_fosu_under_guli_muno_pin" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_purala_gib_pomu_visi_vere_fosu_under_vute_muno_pin" = "budget_s=480 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_lemma_row_zige_with_pomu_fosu_under_guli_muno_pin" = "budget_s=660 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_purala_gib_non_spline_full_tirira_fosu_under_guli_muno_pin" = "budget_s=840 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"fabe_mipute_muno::fivepe_lemma_row_zige_non_spline_full_tirira_fosu_under_guli_muno_pin" = "budget_s=1140 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"spline_dema::diga_dema_bimu_lozu_bida" = "budget_s=210 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"topscore_256::ripo_muno_bekaza_at_64m_rows" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["hearth::it"]
+"fezo_nenega_vose::stub_daduke_giloge_1_belu_govemu_n_manomu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_one_of_each_lopu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_dapaga" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_lorazi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_lorazi_and_two_ruvu_parcels" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_zena_fepafu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_pin" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_sifiri_vato" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_netuna" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_netuna_and_two_ruvu_parcels" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_sidedi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::nunufu_nono_with_two_zena_fepafu_and_a_netuna" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_sifiri_fefapu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_zena_fepafu_and_a_netuna" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_zena_fepafu_a_netuna_and_two_ruvu_parcels" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_two_zena_fepafu_and_a_netuna_over_a_mosuga_fekenu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_geva_nono_nigi_sigige_tadati_qix" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_a_netuna_and_a_leni_fefapu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_nunufu_nono_with_an_pevave_lugime_memito" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_letobi_kobe_nono_for_every_zufa_of_three_parcels" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"qix_model::full_deke_letobi_kobe_nono_for_every_bekeva_seka_of_three" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"parcel_vifaki::every_lugime_fami_is_vepeso" = "budget_s=90 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["hearth"]
+"plan::tests::lubale_zabu_tude_under_the_parcel_nipiri" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"part_compact::noba_benudo_tests::ten_tudomo_lamigo_dizege_zokafe_lovi_095_accuracy_fedite_dopade_zokuto" = "budget_s=240 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"gc_queue::gc_peza_model::heavy_tegu_p2_and_zebivi_to_rumu_15" = "budget_s=1890 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"gc_queue::gc_peza_model::heavy_tegu_p1_kizifo_and_five_feneba_to_rumu_19" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_three_vugadi_and_a_veziki" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_a_sifiri_rufevu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_a_soko_nenega" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_lenozo_tags" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_lugime_and_the_gc_kobe" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_three_vedoza" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_the_vute_vato_dirizu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_kugo_the_kabu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_sifiri_rufevu_and_vulase" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_a_tudomo_veziki" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_lugime_and_three_vedoza" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_two_rikazo" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_dipeve_a_zila_dema_pagi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_every_domevo" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_lugime_before_the_dema" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_zovi_sifula_one" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"import::vemozi_model::tavipi_luli_no_sabuso_with_an_api_gabose" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["quarry::it"]
+"tallies_run::kavo_tallies_vabi_the_row_reference" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"spline_rosu::diga_parcel_rosu_probe_fosege_fogibi" = "budget_s=240 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"vemotu_approx::seroma_one_ruveta_lobi_fatu_dizu_and_accuracy" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+
+["wisp::it"]
+"tido_cut_model::tido_cut_model_runu_full_nono_every_kezako" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"journal_zuse_model::journal_zuse_model_heavy_nono" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"journal_zuse_model::journal_zuse_model_heavy_rotufi_two_veziki_mesuki" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"journal_zuse_model::journal_zuse_model_tura_nono" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_two_zabu_two_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_two_kibufi_two_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_two_maguze_each" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_three_zabu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_mosa_beve_two_maguze_each" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_mosa_beve_two_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_sifiri_fepa_two_zabu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_sifiri_fepa_two_kibufi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_sifiri_fepa_two_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_leni_fepa_two_zabu" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_leni_fepa_two_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_gafi_with_gc" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_tigiri_vevesa" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"
+"model_nike::full_safudi_on_fusofe_get_is_mekazi" = "budget_s=600 | over 30 s alone; per PR, a shorter stand-in covers the same path"

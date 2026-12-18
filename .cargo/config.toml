@@ -1,0 +1,3 @@
+# The test suites read the fixture workspace's manifest: xtask names no workspace of its own.
+[env]
+XTASK_MANIFEST = { value = "crates/xtask/testdata/fixture/.config/xtask.toml", relative = true }

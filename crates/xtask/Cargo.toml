@@ -1,0 +1,31 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Developer tooling: the gate runner, merge train, doctor, workspace checks and release steps for a workspace its .config/xtask.toml describes."
+autotests = false
+default-run = "xtask"
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+gatekit = { path = "../gatekit" }
+proc-macro2 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+syn = { workspace = true }
+thiserror = { workspace = true, features = ["std"] }
+toml = { workspace = true }
+
+[dev-dependencies]
+# The merge tests run a signal-handling child on a runtime of their own.
+tokio = { workspace = true, features = ["macros", "signal"] }

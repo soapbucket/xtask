@@ -1,0 +1,26 @@
+msrv = "1.100"
+avoid-breaking-exported-api = false
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = false
+allow-print-in-tests = true
+doc-valid-idents = [
+  "ROOT",
+  "SIMD",
+  "..",
+]
+
+disallowed-methods = [
+  { path = "std::thread::sleep", reason = "blocks the executor; use tokio::time::sleep or spawn_blocking" },
+  { path = "std::fs::read", reason = "blocking I/O; use tokio::fs or spawn_blocking" },
+  { path = "std::fs::write", reason = "blocking I/O; use tokio::fs or spawn_blocking" },
+  { path = "std::process::abort", reason = "use the shutdown path; only the panic hook may abort" },
+  { path = "tokio::runtime::Handle::block_on", reason = "panics inside the runtime; use spawn_blocking or await" },
+  { path = "tokio::runtime::Runtime::block_on", reason = "only a binary's main builds a runtime" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "iteration order is random; use BTreeMap or IndexMap for anything encoded or hashed, or allow with a reason" },
+  { path = "std::collections::HashSet", reason = "iteration order is random; use BTreeSet or sort before anything encoded or hashed, or allow with a reason" },
+]

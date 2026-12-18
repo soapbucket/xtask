@@ -1,0 +1,10 @@
+[package]
+name = "ivy"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+nimbus = { path = "../nimbus" }
+[lints]
+workspace = true

@@ -1,0 +1,740 @@
+# The fixture workspace's manifest: a synthetic workspace with the same gate shape as a real one,
+# so every planner rule has a case. Nothing here names a real workspace.
+
+schema = 1
+
+[repo]
+main = "origin/main"
+batch_base = "origin/batch/base"
+batch_base_cmd = ["python3", "-I", "scripts/kit/work.py", "batch-base"]
+batch_base_publish = "python3 -I scripts/kit/work.py batch-base --publish"
+env_prefix = "FIXTURE"
+batch_memory_gib = 96
+
+[repo.seeds]
+env = "TWO_PROCESS_SEEDS"
+default = 200
+
+[repo.test_cache]
+dir = "/var/lib/fixture/xtask-test-cache"
+user = "fixture-gate"
+launcher = "/usr/local/libexec/fixture-standalone"
+
+[gate]
+# Batch split estimates beside the built-in ones.
+step_secs = { "test-steady-intake" = 70.0 }
+
+# The gate's Cargo schedule. Without `schedule`, only XTASK_GATE_SCHEDULE starts the test build
+# early, except in a quiet `check pr --train --base <rev>` on this train host.
+[gate.train_host]
+cpus = 32
+arch = "aarch64"
+
+[paths]
+tools = ".config/tools.toml"
+nightly = ".config/nightly-toolchain"
+heavy_tests = ".config/heavy-tests.toml"
+command_page = "docs/testing.md"
+link_allowlist = "docs/link-allowlist.txt"
+bench_outputs = ["docs/measurements", "results"]
+experiments = "experiments"
+factory_env = "scripts/factory-env.sh"
+dockerfile = "docker/Dockerfile.builder"
+cache_inputs = ["scripts/build", "scripts/factory-env.sh"]
+doc_ref_markers = ["docs", "api", "clients"]
+path_markers = ["scripts", "docker", "deploy", "experiments"]
+ref_files = [".dockerignore", "THIRD_PARTY_NOTICES.md"]
+unscoped = ["docs/**", "experiments/**", "**/*.md", "api/**", "clients/**", "docker/**", ".dockerignore", "deploy/**", "scripts/cloud.sh", "scripts/owner-run.sh"]
+scripts = ["scripts/**/*.py", "scripts/**/*.sh"]
+# The file that pins the xtask build this workspace runs. A diff that changes it, its companions
+# and the parity goldens alone plans the clean-tree steps and the `xtask-parity` step. The
+# goldens are the clean-tree plans the fixture's stub runner prints (`tests/it/check/parity.rs`).
+xtask_pin = ".config/xtask-pin.toml"
+xtask_pin_companions = ["tools/xtask-shim/**"]
+xtask_parity = { pr = ".config/plans/pr.txt", all = ".config/plans/all.txt", batch = ".config/plans/batch.txt" }
+
+[packages]
+testing_unifiers = ["ember"]
+train_pr = ["ivy"]
+cache_sibling_walkers = ["fable", "harbor", "ember"]
+build_script_ok = ["fable"]
+
+[product]
+package = "nimbus"
+dir = "crates/nimbus"
+bin = "serverd"
+test_package = "ember"
+test_env = "EMBER_TEST_NIMBUS"
+run_readers = ["demo-m2"]
+heavy_readers = [
+  { binary = "ember::it", name = "tour_m2::tour_zoru_when_the_reference_and_kefise_lupebo" },
+  { binary = "ember::it", name = "tour_m2::a_zobodu_rovabu_dini_the_fagepo_rabo_and_muko_the_motufe_gumafo" },
+  { binary = "ember::it", name = "tour_m2::tour_m2_tigega_a_fusana_zera" },
+  { binary = "ember::it", name = "tour_m4::tour_m4_rore_ruka" },
+  { binary = "ember::it", name = "tour_m6_spline::duti_vodu_giloge_the_siro" },
+  { binary = "ember::it", name = "tour_m6_spline::todipa_pomu_row_givepe_the_reference" },
+  { binary = "ember::it", name = "tour_m6_spline::any_tesu_putodu" },
+  { binary = "ember", name = "demo::m6_spline::fera_vami::mock_zorefa_row_godi_for_kureke_before_its_fepafu" },
+]
+
+[forward]
+package = "ember"
+release = ["host-probe"]
+commands = [
+  { usage = "instr [--stage NAME] [--bless]", summary = "Instruction counts per stage against docs/instr-pins.toml" },
+  { usage = "demo list|all|<name> [--backend memory|file|stub|all] [--seed N] [--json]", summary = "Runs the milestone exit demos" },
+  { usage = "score --input NAME --backend file|stub --out DIR", summary = "Scores one input set" },
+  { usage = "baseline --backend remote|stub", summary = "Latency baseline (paid backends need the owner run gate)" },
+  { usage = "first-run small|large --backend remote|stub", summary = "First and repeat runs for one shape (paid backends need the owner run gate)" },
+  { usage = "parity-dump --out FILE", summary = "Writes the parity records to a JSON-lines file" },
+  { usage = "fault-scan [--op all|<name>[,<name>...]] [--runs N | --run N] [--window op|after|both] [--allowlist PATH]", summary = "Fault scan: one injected fault per call in op and after windows, with allowlist checks" },
+  { usage = "rehearse --backend remote|stub [--max-usd D]", summary = "Rehearsal on the remote backend (owner run gate)" },
+  { usage = "host-probe [--out FILE]", summary = "Runs the 3-probe host calibration (< 1 s) and writes or prints HostCalibration JSON" },
+]
+
+[feature_matrix.sprout]
+group = "clippy-sprout"
+jobs = 4
+workspace = "sprout/gcs,sprout/s3"
+joins_before = ["build-test-dev-node", "test-lane-mock", "test"]
+sets = [
+  { name = "no-features" },
+  { name = "s3-only", features = "s3" },
+  { name = "gcs-only", features = "gcs" },
+  { name = "testing-only", features = "testing" },
+  { name = "s3-gcs", features = "s3,gcs" },
+  { name = "s3-testing", features = "s3,testing" },
+  { name = "gcs-testing", features = "gcs,testing" },
+  { name = "s3-gcs-testing", features = "s3,gcs,testing" },
+  { name = "conformance", features = "conformance" },
+]
+
+# The paths whose diff keeps a plain `check pr` whole: its full test scope and every `deferred`
+# step. Matched against the lowercase path; a token is a whole part split on `/`, `_`, `.` and `-`.
+[durability]
+globs = [
+  "crates/wisp/**",
+  "crates/sprout/src/**",
+  "crates/hearth/src/commit/**",
+  "crates/hearth/src/root*",
+  "crates/hearth/src/root*/**",
+  "crates/hearth/src/atomic*",
+  "crates/hearth/src/atomic*/**",
+  "crates/hearth/src/barrier*",
+  "crates/hearth/src/barrier*/**",
+  "crates/hearth/src/invariant*",
+  "crates/hearth/src/invariant*/**",
+  "crates/quarry/src/restart/**",
+  "crates/fable/**",
+  "docs/fable/**",
+  "fuzz/**",
+]
+tokens = ["atomic", "barrier", "barriers", "invariant", "invariants", "root", "commit", "commits", "restart", "golden", "goldens"]
+
+[fuzz]
+delegated = ["crates/fable/src", "crates/aspen/src"]
+
+[[train_deferred]]
+binary = "ivy::it"
+test = "quarry::latency::mid_vigi_veni_ripo_1100_rows_32_parcels"
+stand_in = "quarry::latency::mid_vigi_veni_ripo_1100_rows_8_parcels"
+
+[[train_deferred]]
+binary = "ivy::it"
+test = "quarry::latency::mid_vigi_veni_ripo_3000_rows_32_parcels"
+stand_in = "quarry::latency::mid_vigi_veni_ripo_3000_rows_8_parcels"
+
+[deadline.simd-x86]
+env = "XTASK_SIMD_X86_STEP_DEADLINE_SECS"
+secs = 1800
+
+[deadline.sustained]
+env = "XTASK_TEST_STEP_DEADLINE_SECS"
+secs = 15949
+
+[deadline.demo-m5]
+env = "XTASK_DEMO_M5_STEP_DEADLINE_SECS"
+secs = 3600
+
+# The manual heavy suite: its longest exit run takes 150 minutes, plus 30 for compilation and
+# the other rows.
+[deadline.heavy]
+env = "XTASK_TEST_STEP_DEADLINE_SECS"
+secs = 10800
+
+[[step]]
+name = "fmt"
+tier = ["pr", "precheck", "rules", "batch"]
+lane = "detached"
+cmd = ["cargo", "fmt", "--all", "--check"]
+
+[[step]]
+name = "hygiene"
+target = "taplo"
+tier = ["pr", "precheck", "rules", "batch"]
+lane = "detached"
+deadline = "shell"
+tool = "taplo-cli"
+cmd = ["taplo", "fmt", "--check"]
+
+[[step]]
+name = "hygiene"
+target = "typos"
+tier = ["pr", "precheck", "rules", "batch"]
+lane = "detached"
+deadline = "shell"
+tool = "typos-cli"
+cmd = ["typos"]
+
+[[step]]
+name = "command-table"
+role = "command-table"
+tier = ["pr", "precheck", "rules", "batch"]
+lane = "detached"
+
+[[step]]
+name = "doc-links"
+role = "doc-links"
+tier = ["pr", "precheck", "rules", "batch"]
+lane = "detached"
+
+[[step]]
+name = "clippy"
+role = "lint"
+tier = ["pr", "precheck", "batch"]
+
+[[step]]
+name = "clippy-fuzz-libfuzzer"
+tier = ["pr", "precheck", "batch"]
+when_crates = ["fable-fuzz"]
+cmd = ["cargo", "clippy", "--locked", "-p", "fable-fuzz", "--features", "libfuzzer", "--all-targets", "--", "-D", "warnings"]
+
+[[step]]
+name = "clippy-sprout"
+role = "feature-matrix"
+matrix = "sprout"
+tier = ["pr", "precheck", "batch"]
+lane = "beside"
+
+[[step]]
+name = "release-check"
+role = "release-check"
+tier = ["pr", "batch"]
+deferred = true
+fail_note = "release profile does not compile"
+
+[[step]]
+name = "build-instr-stage"
+role = "run-prebuild"
+tier = ["batch"]
+lane = "beside"
+target_dir = "ember-beside"
+jobs = 8
+cmd = ["cargo", "build", "--release", "--locked", "-p", "ember", "--no-default-features", "--features", "instr", "--bin", "naki_dila"]
+
+[[step]]
+name = "build-compile"
+role = "build-compile"
+tier = ["pr", "batch"]
+
+[[step]]
+name = "test-compile"
+role = "test-compile"
+tier = ["pr", "batch"]
+
+[[step]]
+name = "doc"
+role = "doc"
+tier = ["pr", "batch"]
+deferred = true
+
+[[step]]
+name = "doc-default"
+role = "doc-default"
+tier = ["pr", "batch"]
+deferred = true
+
+[[step]]
+name = "test-doc"
+role = "test-doc"
+tier = ["pr", "batch"]
+deferred = true
+
+[[step]]
+name = "build-test-dev-node"
+role = "product-build"
+tier = ["pr"]
+deadline = "test"
+
+[[step]]
+name = "test-lane-mock"
+role = "companion-tests"
+tier = ["pr", "batch"]
+lane = "beside"
+deadline = "test"
+tool = "cargo-nextest"
+deferred = true
+target_dir = "lane-mock"
+cmd = ["cargo", "nextest", "run", "--locked", "-p", "ember", "--lib", "{features}", "--profile", "default", "--no-tests", "fail", "-E", "binary_id(=ember) & test(=demo::m6_spline::fera_vami::mock_zorefa_row_godi_for_kureke_before_its_fepafu)"]
+
+[[step]]
+name = "test"
+role = "tests"
+tier = ["pr", "batch"]
+deadline = "test"
+tool = "cargo-nextest"
+
+[[step]]
+name = "test-budget"
+role = "test-budget"
+tier = ["pr"]
+
+[[step]]
+name = "test-named"
+role = "named-tests"
+tier = ["pr"]
+deadline = "test"
+tool = "cargo-nextest"
+
+[[step]]
+name = "test-heavy-changed"
+role = "heavy-changed"
+tier = ["pr"]
+deadline = "test"
+tool = "cargo-nextest"
+
+[[step]]
+name = "test-named-report"
+role = "named-report"
+tier = ["pr"]
+
+[[step]]
+name = "heavy-changed-report"
+role = "heavy-changed-report"
+tier = ["pr"]
+
+[[step]]
+name = "hosted-probe-build"
+tier = ["batch"]
+cmd = ["cargo", "check", "--locked", "--all-targets", "-p", "hearth", "--features", "hosted-probe"]
+
+[[step]]
+name = "test-doctests"
+role = "doctests"
+tier = ["pr", "batch"]
+deferred = true
+deadline = "test"
+
+[[step]]
+name = "notices"
+role = "notices"
+tier = ["pr", "precheck", "rules"]
+lane = "detached"
+when = ["Cargo.lock", "about.toml", "about.hbs", "deny.toml", "THIRD_PARTY_NOTICES.md"]
+with_all = true
+cmd = ["cargo", "xtask", "notices", "--check"]
+
+[[step]]
+name = "deny-advisories"
+role = "advisories"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+tool = "cargo-deny"
+when = ["Cargo.lock", "deny.toml"]
+with_all = true
+with_merge = true
+
+[[step]]
+name = "terraform-identity"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/identity_test.sh"]
+
+[[step]]
+name = "terraform-cloud"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/cloud_test.sh"]
+
+[[step]]
+name = "terraform-sync"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/sync_test.sh"]
+
+[[step]]
+name = "terraform-bootstrap"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/bootstrap_test.sh"]
+
+[[step]]
+name = "terraform-nimbus"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/nimbus_test.sh"]
+
+[[step]]
+name = "terraform-encryption"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/encryption_test.sh"]
+
+[[step]]
+name = "terraform-arch"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/arch_test.sh"]
+
+[[step]]
+name = "terraform-bandwidth"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/bandwidth_test.sh"]
+
+[[step]]
+name = "terraform-rehearsal"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/**", "scripts/cloud.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/rehearsal_test.sh"]
+
+[[step]]
+name = "terraform-product-vault"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/terraform/aws/product-vault/**", "deploy/terraform/gcp/product-vault/**", "deploy/terraform/tests/product_vault_test.sh", "deploy/terraform/tests/deadline.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/product_vault_test.sh"]
+
+[[step]]
+name = "terraform-audit-vault"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/terraform/aws/audit-vault/**", "deploy/terraform/gcp/audit-vault/**", "deploy/terraform/tests/audit_vault_test.sh", "deploy/terraform/tests/deadline.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/audit_vault_test.sh"]
+
+[[step]]
+name = "terraform-fleet"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["deploy/terraform/aws/fleet/**", "deploy/terraform/tests/fleet_test.sh", "deploy/terraform/tests/deadline.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/fleet_test.sh"]
+
+[[step]]
+name = "terraform-owner-run"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["scripts/owner-run.sh", "deploy/terraform/tests/owner_run_test.sh"]
+with_all = true
+cmd = ["bash", "deploy/terraform/tests/owner_run_test.sh"]
+
+[[step]]
+name = "experiments"
+role = "experiments"
+tier = ["pr"]
+lane = "detached"
+deadline = "experiment"
+
+[[step]]
+name = "experiments-test"
+role = "experiments-test"
+tier = ["pr"]
+lane = "detached"
+deadline = "test"
+tool = "cargo-nextest"
+
+[[step]]
+name = "experiments-test-budget"
+role = "experiments-test-budget"
+tier = ["pr"]
+lane = "detached"
+
+[[step]]
+name = "base-red"
+role = "base-red"
+tier = ["pr"]
+lane = "beside"
+deadline = "base-red"
+
+[[step]]
+name = "script-syntax"
+tier = ["pr", "rules"]
+lane = "detached"
+deadline = "shell"
+changed = { globs = ["scripts/**/*.py"] }
+cmd = ["uv", "run", "--no-project", "python", "-I", "-c", "import ast,sys\nfor p in sys.argv[1:]:\n    ast.parse(open(p,encoding='utf-8').read(),p)", "{changed}"]
+
+[[step]]
+name = "script-tests"
+tier = ["pr"]
+lane = "detached"
+deadline = "shell"
+when = ["scripts/kit/**", ".kit/**"]
+cmd = ["sh", "scripts/kit/run-tests.sh"]
+
+[[step]]
+name = "shell-syntax"
+tier = ["pr", "rules"]
+lane = "detached"
+deadline = "shell"
+changed = { globs = ["scripts/**/*.sh"] }
+cmd = ["sh", "-c", "for f in \"$@\"; do bash -n \"$f\" || exit 1; done", "bash-n", "{changed}"]
+
+[[step]]
+name = "check-text"
+tier = ["pr", "rules"]
+lane = "detached"
+deadline = "shell"
+changed = { globs = ["**/*.md", "**/*.py", "**/*.sh"] }
+requires = "scripts/kit/check-text.py"
+light_only = true
+cmd = ["uv", "run", "--no-project", "python", "-I", "scripts/kit/check-text.py", "--names", "{changed}"]
+
+[[step]]
+name = "diff-check"
+role = "diff-check"
+tier = ["rules"]
+lane = "detached"
+
+[[step]]
+name = "branch-scope"
+tier = ["rules"]
+lane = "detached"
+deadline = "shell"
+cmd = ["uv", "run", "--offline", "--no-project", "python", "-I", "scripts/kit/pr_rules.py", "check"]
+
+[[step]]
+name = "test-lemma-aggregate"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+ignored = { filters = ["lemma::journal_malola_kuzavo_full_vose", "v1_journal_vato::journal_vato_zezuve_dulisi"], tail = ["--exact"], build = "shared", reusable = true }
+
+[[step]]
+name = "test-fable-max-row"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 3
+ignored = { filters = ["parcel::max_row", "row::max_row"], tail = ["--test-threads=1"], build = "shared", reusable = true }
+
+[[step]]
+name = "test-quarry-default-tail"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 1
+ignored = { filters = ["quarry::gubumu_zera::fegura_letobi_rarapa_512_mib_mori"], tail = ["--exact"], build = "shared", reusable = true }
+
+[[step]]
+name = "test-nimbus-max-write"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+ignored = { filters = ["documents::memito_domu_tikefo_has_full_bazimu", "documents::max_record_mobe_vada_mize_by_get_and_probe"], tail = ["--exact", "--test-threads=1"], build = "shared", reusable = true }
+
+[[step]]
+name = "test-two-process"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 1
+evidence = true
+seeds = true
+ignored = { filters = ["model_two_felulo::kupa_tenu"], tail = ["--exact", "--nocapture"], build = "shared" }
+
+[[step]]
+name = "test-steady-intake"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+ignored = { filters = ["zitose_intake::memory", "zitose_intake::mock"], tail = ["--exact", "--test-threads=1"], build = "shared", reusable = true }
+
+[[step]]
+name = "test-steady-intake-full"
+tier = ["batch"]
+deadline = "sustained"
+demand = "sustained"
+passes = 12
+ignored = { filters = ["zitose_intake::file", "zitose_intake::large::", "zitose_intake_gefu::"], tail = ["--test-threads=1"], build = "shared" }
+
+[[step]]
+name = "test-text-latency"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+evidence = true
+ignored = { filters = ["pomu_zorefa::batch_"], tail = ["--nocapture"], build = "shared" }
+
+[[step]]
+name = "test-filter-latency"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+ignored = { filters = ["liseli_zorefa::batch_"], tail = ["--nocapture"], build = "shared" }
+
+[[step]]
+name = "test-get-latency"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+passes = 2
+ignored = { filters = ["get_zorefa::batch_"], tail = ["--nocapture"], build = "shared" }
+
+[[step]]
+name = "build-mid-size-pins"
+role = "ignored-prebuild"
+tier = ["batch"]
+lane = "detached"
+# The counter pins assert counts, not the commit, so the shared pins build is independent of HEAD.
+env = { NIMBUS_BUILD_GIT = "0000000000004600" }
+
+[[step]]
+name = "test-mid-size-pins"
+tier = ["batch"]
+lane = "beside"
+deadline = "test"
+after = "build-mid-size-pins"
+passes = 3
+env = { NIMBUS_BUILD_GIT = "0000000000004600" }
+ignored = { filters = ["quarry::latency::mid_vigi_letobi_bavu", "quarry::latency::mid_vigi_sepema_lafe_fosege_full", "quarry::latency::fatu_letobi_lugigo"], tail = ["--exact", "--nocapture"], build = { package = "ivy", profile = "release-test", prebuild = "build-mid-size-pins", target_dir = "target/mid-size-pins" } }
+
+[[step]]
+name = "deny"
+tier = ["batch"]
+lane = "detached"
+tool = "cargo-deny"
+cmd = ["cargo", "deny", "check"]
+
+[[step]]
+name = "vet"
+tier = ["batch"]
+tool = "cargo-vet"
+cmd = ["cargo", "vet", "--locked"]
+
+[[step]]
+name = "test-heavy"
+role = "heavy-tests"
+tier = ["heavy"]
+deadline = "heavy"
+
+[[step]]
+name = "heavy-report"
+role = "heavy-report"
+tier = ["heavy"]
+
+[[step]]
+name = "fuzz"
+role = "fuzz"
+tier = ["batch"]
+demand = "fuzz"
+
+[[step]]
+name = "fuzz-all"
+role = "fuzz-all"
+tier = ["batch", "heavy"]
+demand = "fuzz-all"
+
+[[step]]
+name = "miri"
+role = "miri"
+tier = ["batch"]
+lane = "detached"
+
+[[step]]
+name = "simd-x86"
+role = "simd"
+tier = ["pr", "batch"]
+deadline = "simd-x86"
+when = ["crates/kiln/**", "scripts/simd-x86.sh"]
+when_contains = ["arch::x86_64", "target_feature", "is_x86_feature_detected"]
+skip = "no x86 SIMD change"
+cmd = ["scripts/simd-x86.sh"]
+
+[[step]]
+name = "experiments-archive"
+role = "experiments-archive"
+tier = ["batch"]
+deadline = "shell"
+
+[[step]]
+name = "instr"
+role = "run"
+tier = ["batch"]
+lane = "beside"
+after = "build-instr-stage"
+target_dir = "ember-beside"
+jobs = 8
+cmd = ["cargo", "run", "--locked", "-p", "ember", "--", "instr"]
+
+[[step]]
+name = "demo-m2"
+role = "run"
+tier = ["batch"]
+lane = "beside"
+after = "instr"
+target_dir = "ember-beside"
+jobs = 8
+cmd = ["cargo", "run", "--locked", "-p", "ember", "--", "demo", "m2", "--docs", "10000"]
+
+[[step]]
+name = "demo-m5"
+role = "run"
+tier = ["batch"]
+lane = "beside"
+deadline = "demo-m5"
+after = "demo-m2"
+reads = ["test-two-process", "test-text-latency"]
+evidence_args = ["--evidence", "{evidence}"]
+target_dir = "ember-beside"
+jobs = 8
+cmd = ["cargo", "run", "--locked", "-p", "ember", "--", "demo", "m5", "--hours", "1", "--seeds", "{seeds}"]
+
+[[step]]
+name = "fault-scan"
+role = "run"
+tier = ["batch"]
+lane = "beside"
+after = "demo-m5"
+target_dir = "ember-beside"
+jobs = 8
+cmd = ["cargo", "run", "--locked", "-p", "ember", "--", "fault-scan", "--op", "all", "--scenario", "all", "--window", "both", "--seeds", "2"]

@@ -1,0 +1,195 @@
+{"label":"fmt","tier":"batch","lane":"chain","status":"run","command":["cargo","fmt","--all","--check"],"note":null}
+{"label":"hygiene taplo","tier":"batch","lane":"chain","status":"run","command":["taplo","fmt","--check"],"note":null}
+{"label":"hygiene typos","tier":"batch","lane":"chain","status":"run","command":["typos"],"note":null}
+{"label":"command-table","tier":"batch","lane":"chain","status":"run","command":["xtask-in-process","command-table"],"note":null}
+{"label":"doc-links","tier":"batch","lane":"chain","status":"run","command":["xtask-in-process","doc-links"],"note":null}
+{"label":"clippy","tier":"batch","lane":"chain","status":"run","command":["cargo","clippy","--workspace","--features","sprout/gcs,sprout/s3","--all-targets","--locked","--","-D","warnings"],"note":null}
+{"label":"clippy-fuzz-libfuzzer","tier":"batch","lane":"chain","status":"run","command":["cargo","clippy","--locked","-p","fable-fuzz","--features","libfuzzer","--all-targets","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-no-features","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-s3-only","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-gcs-only","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","gcs","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-testing-only","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","testing","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-s3-gcs","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,gcs","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-s3-testing","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,testing","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-gcs-testing","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","gcs,testing","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-s3-gcs-testing","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,gcs,testing","--","-D","warnings"],"note":null}
+{"label":"clippy-sprout-conformance","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/clippy-sprout","cargo","clippy","--locked","-p","sprout","--lib","--no-default-features","--features","conformance","--","-D","warnings"],"note":null}
+{"label":"release-check","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--release","--workspace","--features","sprout/gcs,sprout/s3","--lib","--bins","--tests","--locked"],"note":null}
+{"label":"build-instr-stage","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/ember-beside","cargo","build","--release","--locked","-p","ember","--no-default-features","--features","instr","--bin","naki_dila"],"note":null}
+{"label":"build-test-dev-node","tier":"batch","lane":"chain","status":"run","command":["cargo","build","--locked","-p","nimbus","--bin","serverd","--message-format=json-render-diagnostics"],"note":null}
+{"label":"build-compile","tier":"batch","lane":"chain","status":"run","command":["cargo","clippy","--workspace","--locked","--","-D","warnings"],"note":null}
+{"label":"test-compile fable","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","fable"],"note":null}
+{"label":"test-compile harbor","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","harbor"],"note":null}
+{"label":"test-compile hearth","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","hearth"],"note":null}
+{"label":"test-compile quarry","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","quarry"],"note":null}
+{"label":"test-compile sprout","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","sprout"],"note":null}
+{"label":"test-compile wisp","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","wisp"],"note":null}
+{"label":"test-compile xtask","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--tests","--locked","-p","xtask"],"note":null}
+{"label":"doc","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","--workspace","--features","sprout/gcs,sprout/s3","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"doc-default fable","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","fable","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test-doc fable","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","fable","--no-deps","--document-private-items","--locked","--features","testing"],"note":null}
+{"label":"doc-default hearth","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","hearth","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test-doc hearth","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","hearth","--no-deps","--document-private-items","--locked","--features","testing"],"note":null}
+{"label":"doc-default quarry","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","quarry","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test-doc quarry","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","quarry","--no-deps","--document-private-items","--locked","--features","testing"],"note":null}
+{"label":"doc-default sprout","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","sprout","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test-doc sprout","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","sprout","--no-deps","--document-private-items","--locked","--features","testing"],"note":null}
+{"label":"doc-default wisp","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","wisp","--no-deps","--document-private-items","--locked"],"note":null}
+{"label":"test-doc wisp","tier":"batch","lane":"chain","status":"run","command":["RUSTDOCFLAGS=-D warnings","cargo","doc","-p","wisp","--no-deps","--document-private-items","--locked","--features","testing"],"note":null}
+{"label":"test-lane-mock","tier":"batch","lane":"beside","status":"run","command":["CARGO_TARGET_DIR=target/lane-mock","cargo","nextest","run","--locked","-p","ember","--lib","--features","sprout/gcs,sprout/s3","--profile","default","--no-tests","fail","-E","binary_id(=ember) & test(=demo::m6_spline::fera_vami::mock_zorefa_row_godi_for_kureke_before_its_fepafu)"],"note":null}
+{"label":"test","tier":"batch","lane":"chain","status":"run","command":["cargo","nextest","run","--workspace","--features","sprout/gcs,sprout/s3","--locked","--profile","pr","--no-fail-fast","--retries","1"],"note":null}
+{"label":"hosted-probe-build","tier":"batch","lane":"chain","status":"run","command":["cargo","check","--locked","--all-targets","-p","hearth","--features","hosted-probe"],"note":null}
+{"label":"test-doctests","tier":"batch","lane":"chain","status":"run","command":["cargo","test","--doc","--workspace","--features","sprout/gcs,sprout/s3","--locked"],"note":null}
+{"label":"test-lemma-aggregate","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","lemma::journal_malola_kuzavo_full_vose","v1_journal_vato::journal_vato_zezuve_dulisi","--exact"],"note":null}
+{"label":"test-fable-max-row","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","parcel::max_row","row::max_row","--test-threads=1"],"note":null}
+{"label":"test-quarry-default-tail","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","quarry::gubumu_zera::fegura_letobi_rarapa_512_mib_mori","--exact"],"note":null}
+{"label":"test-nimbus-max-write","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","documents::memito_domu_tikefo_has_full_bazimu","documents::max_record_mobe_vada_mize_by_get_and_probe","--exact","--test-threads=1"],"note":null}
+{"label":"test-two-process","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","model_two_felulo::kupa_tenu","--exact","--nocapture"],"note":null}
+{"label":"test-steady-intake","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","zitose_intake::memory","zitose_intake::mock","--exact","--test-threads=1"],"note":null}
+{"label":"test-steady-intake-full","tier":"batch","lane":"chain","status":"skipped","command":["cargo"],"note":"on demand (--sustained)"}
+{"label":"test-text-latency","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","pomu_zorefa::batch_","--nocapture"],"note":null}
+{"label":"test-filter-latency","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","liseli_zorefa::batch_","--nocapture"],"note":null}
+{"label":"test-get-latency","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","get_zorefa::batch_","--nocapture"],"note":null}
+{"label":"build-mid-size-pins","tier":"batch","lane":"detached","status":"run","command":["cargo","test","--profile","release-test","-p","ivy","--locked","--target-dir","target/mid-size-pins","--test","it","--no-run"],"note":null}
+{"label":"test-mid-size-pins","tier":"batch","lane":"beside","status":"run","command":["cargo","test","--profile","release-test","-p","ivy","--locked","--target-dir","target/mid-size-pins","--test","it","--","--ignored","quarry::latency::mid_vigi_letobi_bavu","quarry::latency::mid_vigi_sepema_lafe_fosege_full","quarry::latency::fatu_letobi_lugigo","--exact","--nocapture"],"note":null}
+{"label":"deny","tier":"batch","lane":"detached","status":"run","command":["cargo","deny","check"],"note":null}
+{"label":"vet","tier":"batch","lane":"chain","status":"run","command":["cargo","vet","--locked"],"note":null}
+{"label":"fuzz","tier":"batch","lane":"chain","status":"skipped","command":["xtask-in-process","fuzz"],"note":"on demand (--fuzz)"}
+{"label":"fuzz-all","tier":"batch","lane":"chain","status":"skipped","command":["xtask-in-process","fuzz-all"],"note":"on demand (--fuzz-all)"}
+{"label":"miri","tier":"batch","lane":"detached","status":"skipped","command":["cargo"],"note":"no unsafe changed"}
+{"label":"simd-x86","tier":"batch","lane":"chain","status":"skipped","command":["cargo"],"note":"no x86 SIMD change"}
+{"label":"experiments-archive old-one","tier":"batch","lane":"chain","status":"run","command":["git","cat-file","-e","abc1234:experiments/old-one"],"note":null}
+{"label":"instr","tier":"batch","lane":"chain","status":"run","command":["CARGO_TARGET_DIR=target/ember-beside","cargo","run","--locked","-p","ember","--","instr"],"note":null}
+{"label":"demo-m2","tier":"batch","lane":"chain","status":"run","command":["CARGO_TARGET_DIR=target/ember-beside","cargo","run","--locked","-p","ember","--","demo","m2","--docs","10000"],"note":null}
+{"label":"demo-m5","tier":"batch","lane":"chain","status":"run","command":["CARGO_TARGET_DIR=target/ember-beside","cargo","run","--locked","-p","ember","--","demo","m5","--hours","1","--seeds","200","--evidence","target/xtask/batch-evidence"],"note":null}
+{"label":"fault-scan","tier":"batch","lane":"chain","status":"run","command":["CARGO_TARGET_DIR=target/ember-beside","cargo","run","--locked","-p","ember","--","fault-scan","--op","all","--scenario","all","--window","both","--seeds","2"],"note":null}
+batch-step: run fmt
+batch-step: run hygiene taplo
+batch-step: run hygiene typos
+batch-step: run command-table
+batch-step: run doc-links
+batch-step: run clippy
+batch-step: run clippy-fuzz-libfuzzer
+batch-step: run clippy-sprout-no-features
+batch-step: run clippy-sprout-s3-only
+batch-step: run clippy-sprout-gcs-only
+batch-step: run clippy-sprout-testing-only
+batch-step: run clippy-sprout-s3-gcs
+batch-step: run clippy-sprout-s3-testing
+batch-step: run clippy-sprout-gcs-testing
+batch-step: run clippy-sprout-s3-gcs-testing
+batch-step: run clippy-sprout-conformance
+batch-step: run release-check
+batch-step: run build-instr-stage
+batch-step: run build-test-dev-node
+batch-step: run build-compile
+batch-step: run test-compile fable
+batch-step: run test-compile harbor
+batch-step: run test-compile hearth
+batch-step: run test-compile quarry
+batch-step: run test-compile sprout
+batch-step: run test-compile wisp
+batch-step: run test-compile xtask
+batch-step: run doc
+batch-step: run doc-default fable
+batch-step: run test-doc fable
+batch-step: run doc-default hearth
+batch-step: run test-doc hearth
+batch-step: run doc-default quarry
+batch-step: run test-doc quarry
+batch-step: run doc-default sprout
+batch-step: run test-doc sprout
+batch-step: run doc-default wisp
+batch-step: run test-doc wisp
+batch-step: run test-lane-mock
+batch-step: run test
+batch-step: run hosted-probe-build
+batch-step: run test-doctests
+batch-step: run test-lemma-aggregate
+batch-step: run test-fable-max-row
+batch-step: run test-quarry-default-tail
+batch-step: run test-nimbus-max-write
+batch-step: run test-two-process
+batch-step: run test-steady-intake
+batch-step: skip test-steady-intake-full
+batch-step: run test-text-latency
+batch-step: run test-filter-latency
+batch-step: run test-get-latency
+batch-step: run build-mid-size-pins
+batch-step: run test-mid-size-pins
+batch-step: run deny
+batch-step: run vet
+batch-step: skip fuzz
+batch-step: skip fuzz-all
+batch-step: skip miri
+batch-step: skip simd-x86
+batch-step: run experiments-archive old-one
+batch-step: run instr
+batch-step: run demo-m2
+batch-step: run demo-m5
+batch-step: run fault-scan
+batch-identity: {"label":"fmt","state":"run","name":"fmt","target":null,"program":null,"args":["fmt","--all","--check"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"hygiene taplo","state":"run","name":"hygiene","target":"taplo","program":"taplo","args":["fmt","--check"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"hygiene typos","state":"run","name":"hygiene","target":"typos","program":"typos","args":[],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"command-table","state":"run","name":"command-table","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"command-table"}
+batch-identity: {"label":"doc-links","state":"run","name":"doc-links","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"doc-links"}
+batch-identity: {"label":"clippy","state":"run","name":"clippy","target":null,"program":null,"args":["clippy","--workspace","--features","sprout/gcs,sprout/s3","--all-targets","--locked","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-fuzz-libfuzzer","state":"run","name":"clippy-fuzz-libfuzzer","target":null,"program":null,"args":["clippy","--locked","-p","fable-fuzz","--features","libfuzzer","--all-targets","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-no-features","state":"run","name":"clippy-sprout-no-features","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-s3-only","state":"run","name":"clippy-sprout-s3-only","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-gcs-only","state":"run","name":"clippy-sprout-gcs-only","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","gcs","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-testing-only","state":"run","name":"clippy-sprout-testing-only","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","testing","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-s3-gcs","state":"run","name":"clippy-sprout-s3-gcs","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,gcs","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-s3-testing","state":"run","name":"clippy-sprout-s3-testing","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,testing","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-gcs-testing","state":"run","name":"clippy-sprout-gcs-testing","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","gcs,testing","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-s3-gcs-testing","state":"run","name":"clippy-sprout-s3-gcs-testing","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","s3,gcs,testing","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"clippy-sprout-conformance","state":"run","name":"clippy-sprout-conformance","target":null,"program":null,"args":["clippy","--locked","-p","sprout","--lib","--no-default-features","--features","conformance","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"release-check","state":"run","name":"release-check","target":null,"program":null,"args":["check","--release","--workspace","--features","sprout/gcs,sprout/s3","--lib","--bins","--tests","--locked"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"build-instr-stage","state":"run","name":"build-instr-stage","target":null,"program":null,"args":["build","--release","--locked","-p","ember","--no-default-features","--features","instr","--bin","naki_dila"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"build-test-dev-node","state":"run","name":"build-test-dev-node","target":null,"program":null,"args":["build","--locked","-p","nimbus","--bin","serverd","--message-format=json-render-diagnostics"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"build-compile","state":"run","name":"build-compile","target":null,"program":null,"args":["clippy","--workspace","--locked","--","-D","warnings"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile fable","state":"run","name":"test-compile","target":"fable","program":null,"args":["check","--tests","--locked","-p","fable"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile harbor","state":"run","name":"test-compile","target":"harbor","program":null,"args":["check","--tests","--locked","-p","harbor"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile hearth","state":"run","name":"test-compile","target":"hearth","program":null,"args":["check","--tests","--locked","-p","hearth"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile quarry","state":"run","name":"test-compile","target":"quarry","program":null,"args":["check","--tests","--locked","-p","quarry"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile sprout","state":"run","name":"test-compile","target":"sprout","program":null,"args":["check","--tests","--locked","-p","sprout"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile wisp","state":"run","name":"test-compile","target":"wisp","program":null,"args":["check","--tests","--locked","-p","wisp"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-compile xtask","state":"run","name":"test-compile","target":"xtask","program":null,"args":["check","--tests","--locked","-p","xtask"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"doc","state":"run","name":"doc","target":null,"program":null,"args":["doc","--workspace","--features","sprout/gcs,sprout/s3","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"doc-default fable","state":"run","name":"doc-default","target":"fable","program":null,"args":["doc","-p","fable","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-doc fable","state":"run","name":"test-doc","target":"fable","program":null,"args":["doc","-p","fable","--no-deps","--document-private-items","--locked","--features","testing"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"doc-default hearth","state":"run","name":"doc-default","target":"hearth","program":null,"args":["doc","-p","hearth","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-doc hearth","state":"run","name":"test-doc","target":"hearth","program":null,"args":["doc","-p","hearth","--no-deps","--document-private-items","--locked","--features","testing"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"doc-default quarry","state":"run","name":"doc-default","target":"quarry","program":null,"args":["doc","-p","quarry","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-doc quarry","state":"run","name":"test-doc","target":"quarry","program":null,"args":["doc","-p","quarry","--no-deps","--document-private-items","--locked","--features","testing"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"doc-default sprout","state":"run","name":"doc-default","target":"sprout","program":null,"args":["doc","-p","sprout","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-doc sprout","state":"run","name":"test-doc","target":"sprout","program":null,"args":["doc","-p","sprout","--no-deps","--document-private-items","--locked","--features","testing"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"doc-default wisp","state":"run","name":"doc-default","target":"wisp","program":null,"args":["doc","-p","wisp","--no-deps","--document-private-items","--locked"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-doc wisp","state":"run","name":"test-doc","target":"wisp","program":null,"args":["doc","-p","wisp","--no-deps","--document-private-items","--locked","--features","testing"],"rustdocflags":true,"in_process":null}
+batch-identity: {"label":"test-lane-mock","state":"run","name":"test-lane-mock","target":null,"program":null,"args":["nextest","run","--locked","-p","ember","--lib","--features","sprout/gcs,sprout/s3","--profile","default","--no-tests","fail","-E","binary_id(=ember) & test(=demo::m6_spline::fera_vami::mock_zorefa_row_godi_for_kureke_before_its_fepafu)"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test","state":"run","name":"test","target":null,"program":null,"args":["nextest","run","--workspace","--features","sprout/gcs,sprout/s3","--locked","--profile","pr","--no-fail-fast","--retries","1"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"hosted-probe-build","state":"run","name":"hosted-probe-build","target":null,"program":null,"args":["check","--locked","--all-targets","-p","hearth","--features","hosted-probe"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-doctests","state":"run","name":"test-doctests","target":null,"program":null,"args":["test","--doc","--workspace","--features","sprout/gcs,sprout/s3","--locked"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-lemma-aggregate","state":"run","name":"test-lemma-aggregate","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","lemma::journal_malola_kuzavo_full_vose","v1_journal_vato::journal_vato_zezuve_dulisi","--exact"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-fable-max-row","state":"run","name":"test-fable-max-row","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","parcel::max_row","row::max_row","--test-threads=1"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-quarry-default-tail","state":"run","name":"test-quarry-default-tail","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","quarry::gubumu_zera::fegura_letobi_rarapa_512_mib_mori","--exact"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-nimbus-max-write","state":"run","name":"test-nimbus-max-write","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","documents::memito_domu_tikefo_has_full_bazimu","documents::max_record_mobe_vada_mize_by_get_and_probe","--exact","--test-threads=1"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-two-process","state":"run","name":"test-two-process","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","model_two_felulo::kupa_tenu","--exact","--nocapture"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-steady-intake","state":"run","name":"test-steady-intake","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","zitose_intake::memory","zitose_intake::mock","--exact","--test-threads=1"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-steady-intake-full","state":"skip","name":"test-steady-intake-full","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-text-latency","state":"run","name":"test-text-latency","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","pomu_zorefa::batch_","--nocapture"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-filter-latency","state":"run","name":"test-filter-latency","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","liseli_zorefa::batch_","--nocapture"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-get-latency","state":"run","name":"test-get-latency","target":null,"program":null,"args":["test","--workspace","--features","sprout/gcs,sprout/s3","--locked","--test","it","--","--ignored","get_zorefa::batch_","--nocapture"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"build-mid-size-pins","state":"run","name":"build-mid-size-pins","target":null,"program":null,"args":["test","--profile","release-test","-p","ivy","--locked","--target-dir","target/mid-size-pins","--test","it","--no-run"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"test-mid-size-pins","state":"run","name":"test-mid-size-pins","target":null,"program":null,"args":["test","--profile","release-test","-p","ivy","--locked","--target-dir","target/mid-size-pins","--test","it","--","--ignored","quarry::latency::mid_vigi_letobi_bavu","quarry::latency::mid_vigi_sepema_lafe_fosege_full","quarry::latency::fatu_letobi_lugigo","--exact","--nocapture"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"deny","state":"run","name":"deny","target":null,"program":null,"args":["deny","check"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"vet","state":"run","name":"vet","target":null,"program":null,"args":["vet","--locked"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"fuzz","state":"skip","name":"fuzz","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"fuzz"}
+batch-identity: {"label":"fuzz-all","state":"skip","name":"fuzz-all","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":"fuzz-all"}
+batch-identity: {"label":"miri","state":"skip","name":"miri","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"simd-x86","state":"skip","name":"simd-x86","target":null,"program":null,"args":[],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"experiments-archive old-one","state":"run","name":"experiments-archive","target":"old-one","program":"git","args":["cat-file","-e","abc1234:experiments/old-one"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"instr","state":"run","name":"instr","target":null,"program":null,"args":["run","--locked","-p","ember","--","instr"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"demo-m2","state":"run","name":"demo-m2","target":null,"program":null,"args":["run","--locked","-p","ember","--","demo","m2","--docs","10000"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"demo-m5","state":"run","name":"demo-m5","target":null,"program":null,"args":["run","--locked","-p","ember","--","demo","m5","--hours","1","--seeds","200","--evidence","target/xtask/batch-evidence"],"rustdocflags":false,"in_process":null}
+batch-identity: {"label":"fault-scan","state":"run","name":"fault-scan","target":null,"program":null,"args":["run","--locked","-p","ember","--","fault-scan","--op","all","--scenario","all","--window","both","--seeds","2"],"rustdocflags":false,"in_process":null}
