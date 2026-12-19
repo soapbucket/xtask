@@ -62,6 +62,7 @@ Each gate prints `scope:` and `tier:` lines, one `step <name>: <result>` line pe
 | `notices` | Regenerates, or with `--check` compares, `THIRD_PARTY_NOTICES.md`. |
 | `vet-summary` | Prints the dependency count and the cargo-vet exemption count. |
 | `fuzz-smoke`, `fuzz sync`, `fuzz-soak` | Fuzz inventory, the generated `fuzz/Cargo.toml` blocks, and long fuzz runs. |
+| `results record`, `results fetch`, `results check` | Lists large result files in a committed manifest and keeps them in a store outside the repository; fetches and verifies them; fails a committed data file. |
 | `worktree gc` | Lists, or with `--apply` removes, stale git worktrees. |
 | any `[forward]` command | Runs `cargo run -p <forward.package> -- <command>`. |
 

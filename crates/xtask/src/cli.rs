@@ -187,6 +187,7 @@ fn dispatch(args: &[String]) -> Result<u8, String> {
         "command-table" => crate::command_table::command(&root, args.get(1..).unwrap_or_default()),
         "bench-check" => crate::bench_check::command(&root, args.get(1..).unwrap_or_default()),
         "merge" => crate::merge::exit_code(&root, args.get(1..).unwrap_or_default()),
+        "results" => crate::results::command(&root, args.get(1..).unwrap_or_default()),
         "vet-summary" => {
             let lock = read(&root, "Cargo.lock")?;
             let vet = read(&root, "supply-chain/config.toml")?;

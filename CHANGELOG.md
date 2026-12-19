@@ -4,6 +4,10 @@ Releases of xtask, newest first. Each entry names the manifest changes and the c
 
 ## Unreleased
 
+- Manifest: `[results]` with `manifest` (default `results.toml`), `store` (a `file://` or `s3://` URL prefix) and `covered` (globs of folders whose data files are listed, not committed), and the step key `fetch_results`. All default off.
+- New commands: `results record <name>` copies a covered folder's data files to the store under content keys and writes its manifest (path, size, SHA-256, key); `results fetch <name>|--all [--force]` downloads and verifies every listed file and refuses a SHA-256 or size mismatch; `results check` exits 1 on a committed data file in a covered folder or a malformed manifest. An `s3://` store runs `aws s3 cp` (or `XTASK_RESULTS_AWS`); its errors mask ARNs and account numbers.
+- A gate step with `fetch_results = true` runs after one `results fetch --all` per run; a failed fetch fails the step.
+- The crate version is 0.1.4.
 - Manifest: in the step-args layout, `[packages] hosted_drill` is renamed `feature_build` and the `[enginecheck]` table is renamed `[checker]`. The old names still load; a manifest that sets both names of one key is refused.
 - Manifest: `repo.worktree_throwaway`, name prefixes beside the built-in ones of the detached worktrees `worktree gc` may remove. The built-in list drops a prefix only one workspace used; that workspace now lists it here.
 - Manifest: `[gate] step_secs`, estimated seconds by step label for `check batch --hosts`. The built-in estimates no longer name any workspace's crates; a workspace that relied on them lists its own rows here.

@@ -260,6 +260,34 @@ These commands read the workspace's `fuzz/` directory: `fuzz/fuzz_targets/<targe
 | `fuzz sync` | Regenerates the `[[bin]]` blocks of `fuzz/Cargo.toml` from the targets and prints whether it rewrote the file. |
 | `fuzz-soak <target>... [--seconds N]` | Runs the named targets for N seconds each (default 600) and prints one line per target. |
 
+## Results
+
+These commands read `[results]` ([manifest.md](manifest.md#results-optional)). A `<name>` is a covered folder's path relative to the root, or a part of that path that only one covered folder has, such as `alpha` for `labs/alpha/results`.
+
+### `results record`
+
+```text
+cargo xtask results record <name>
+```
+
+Copies every data file of the covered folder to `results.store` under `sha256/<digest>` and writes the folder's manifest from them, sorted by path. Data files are the regular files below the folder except the manifest, `.gitignore` files and partial copies. A file store skips a key it already holds at the same size. A file the old manifest listed that is gone locally is dropped from the list. A symbolic link is an error. Prints `results record <folder>: <n> files, <bytes> bytes, <n> copied to the store`.
+
+### `results fetch`
+
+```text
+cargo xtask results fetch <name>|--all [--force]
+```
+
+Downloads every file the folder's manifest lists, from the store the manifest names, to a partial file beside the target. A download whose size or SHA-256 differs from its entry is deleted and refused with `sha256 mismatch`; the target is left as it was. A local file that already matches is kept. A local file that differs is refused, unless `--force` replaces it with the verified download. `--all` fetches every covered folder that holds a manifest. Prints `results fetch <name>: <n> downloaded, <n> already present`.
+
+### `results check`
+
+```text
+cargo xtask results check
+```
+
+Reads the files git tracks. Prints `results check: <problem>` on stderr for each tracked file in a covered folder other than its manifest and `.gitignore` files, and for each manifest that does not parse or holds a malformed entry: an absolute path or one with `..`, a path listed twice, a SHA-256 that is not 64 lowercase hex digits, a bad key or store. Exit 1 when there is any problem. With no `results.covered` it passes and reads nothing.
+
 ## Worktrees
 
 ```text
@@ -290,6 +318,7 @@ cargo run --locked --quiet [--release] -p <forward.package> -- <command> <args>.
 | `CARGO` | The Cargo that cargo steps run. A step whose first argument is `+<toolchain>` runs `cargo` from `PATH` so rustup reads the toolchain. |
 | `CARGO_TARGET_DIR` | The gate's target directory. Steps with a `target_dir` build in a subdirectory of it. Default `target`. |
 | `CARGO_BUILD_JOBS` | When set, it wins over a step's `jobs`. |
+| `XTASK_RESULTS_AWS` | The program an `s3://` results store runs instead of `aws`. |
 
 ### Deadlines
 

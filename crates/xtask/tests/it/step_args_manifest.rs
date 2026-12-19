@@ -155,6 +155,13 @@ fn the_manifest_parses_and_keeps_every_schema_one_key() {
     assert_eq!(config.gate.lint_cache_gib, Some(8));
     let forward = config.forward.as_ref().map(|f| f.release.clone());
     assert_eq!(forward, Some(vec!["host-probe".to_owned()]));
+    assert_eq!(config.results.covered, ["labs/*/results"]);
+    assert!(
+        config
+            .steps
+            .iter()
+            .any(|step| step.name == "demo" && step.fetch_results)
+    );
     assert!(!config.steps.is_empty());
 }
 

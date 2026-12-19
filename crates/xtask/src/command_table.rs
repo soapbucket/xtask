@@ -116,6 +116,18 @@ pub const COMMANDS: &[Entry] = &[
         "Runs the named fuzz targets for N seconds each",
     ),
     entry(
+        "results record <name>",
+        "Copies a covered folder's data files to the results store and writes its manifest",
+    ),
+    entry(
+        "results fetch <name>|--all [--force]",
+        "Downloads the files a covered folder's manifest lists and refuses any whose SHA-256 differs",
+    ),
+    entry(
+        "results check",
+        "Fails on a committed data file in a covered folder or a malformed results manifest",
+    ),
+    entry(
         "worktree gc [--dry-run | --apply] [--max-age-mins N]",
         "Reaps stale worktrees; anything it cannot prove safe is kept",
     ),

@@ -63,6 +63,9 @@ pub struct Config {
     /// How the gate schedules its Cargo work: the early test build and the lint directory.
     #[serde(default)]
     pub gate: GateConfig,
+    /// Large result files kept outside the repository and listed in committed manifests.
+    #[serde(default)]
+    pub results: ResultsConfig,
     /// The gate steps, in plan order.
     #[serde(default, rename = "step")]
     pub steps: Vec<StepDef>,
@@ -196,6 +199,68 @@ pub struct GateConfig {
     /// The share of the host one beside step may use; it caps how many run at once. Without the
     /// table, every beside step starts when the chain reaches it.
     pub beside: Option<BesideCap>,
+}
+
+/// `[results]`: folders whose data files live in a store outside the repository. Each covered
+/// folder commits a manifest that lists every file's path, size, SHA-256 and store key; `results
+/// record`, `results fetch` and `results check` read it. Without `covered`, no folder is covered
+/// and nothing changes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResultsConfig {
+    /// The manifest's file name inside each covered folder (default `results.toml`).
+    #[serde(default = "default_results_manifest")]
+    pub manifest: String,
+    /// The store's URL prefix: `file:///<dir>` or `s3://<bucket>[/<prefix>]`. `results record`
+    /// needs it; `results fetch` reads the store each manifest names.
+    pub store: Option<String>,
+    /// Globs of the covered folders, relative to the root: their data files are listed in the
+    /// manifest, not committed.
+    #[serde(default)]
+    pub covered: Vec<String>,
+}
+
+impl Default for ResultsConfig {
+    fn default() -> Self {
+        Self {
+            manifest: default_results_manifest(),
+            store: None,
+            covered: Vec::new(),
+        }
+    }
+}
+
+fn default_results_manifest() -> String {
+    "results.toml".to_owned()
+}
+
+impl ResultsConfig {
+    /// The `[results]` rules the types cannot state.
+    fn check(&self) -> Result<(), String> {
+        let name = self.manifest.as_str();
+        if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\']) {
+            return Err(format!(
+                "{FILE}: results.manifest must be a file name with no `/`, not {name:?}"
+            ));
+        }
+        if let Some(store) = &self.store {
+            crate::results::Store::parse(store)
+                .map_err(|why| format!("{FILE}: results.store: {why}"))?;
+        }
+        for glob in &self.covered {
+            if glob.is_empty()
+                || glob.starts_with('/')
+                || glob
+                    .split('/')
+                    .any(|part| part.is_empty() || part == "." || part == "..")
+            {
+                return Err(format!(
+                    "{FILE}: results.covered holds {glob:?}; a glob is relative to the root with no empty, `.` or `..` part"
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// `[gate] per_crate_compile`.
@@ -891,6 +956,10 @@ pub struct StepDef {
     /// Without its `demand` flag the batch lists no line for it, not even a skip.
     #[serde(default)]
     pub unlisted: bool,
+    /// The step reads result files: a gate fetches every covered folder's manifest from the
+    /// `[results]` store, once per run, before it starts the step.
+    #[serde(default)]
+    pub fetch_results: bool,
 }
 
 impl StepDef {
@@ -990,6 +1059,7 @@ impl Config {
             ));
         }
         self.gate.check()?;
+        self.results.check()?;
         let names: BTreeSet<&str> = self.steps.iter().map(|s| s.name.as_str()).collect();
         for reader in self.product.iter().flat_map(|p| &p.run_readers) {
             if !self

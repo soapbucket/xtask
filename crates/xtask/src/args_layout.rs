@@ -17,7 +17,7 @@ use serde::Deserialize;
 use crate::config::{
     ChangedArgs, Config, DeadlineDef, Durability, FeatureMatrix, FeatureSet, Forward,
     ForwardCommand, Fuzz, GateConfig, Ignored, IgnoredBuild, Lane, Packages, Paths, Product, Repo,
-    Role, SharedBuild, StepDef, Tier, TrainDeferred,
+    ResultsConfig, Role, SharedBuild, StepDef, Tier, TrainDeferred,
 };
 
 /// The file name in messages.
@@ -72,6 +72,8 @@ struct Layout {
     schema_packages: Packages,
     /// Schema 1's `[gate]`, as is.
     gate: Option<GateConfig>,
+    /// Schema 1's `[results]`, as is.
+    results: Option<ResultsConfig>,
     /// Schema 1's `[forward]`, as is: when present it replaces the forwarding derived from
     /// `[e2e] forward` and `[checker] forward`, with each command's usage and summary.
     forward: Option<Forward>,
@@ -136,11 +138,12 @@ fn keys<T: serde::de::DeserializeOwned>() -> &'static [&'static str] {
 pub fn accepted_keys() -> BTreeMap<String, Vec<&'static str>> {
     let both = |a: &[&'static str], b: &[&'static str]| a.iter().chain(b).copied().collect();
     // One entry per field of `Layout` that serde reads, in declaration order.
-    let tables: [Vec<&'static str>; 11] = [
+    let tables: [Vec<&'static str>; 12] = [
         both(keys::<LayoutRepo>(), keys::<Repo>()),
         both(keys::<LayoutPaths>(), keys::<Paths>()),
         both(keys::<LayoutPackages>(), keys::<Packages>()),
         keys::<GateConfig>().to_vec(),
+        keys::<ResultsConfig>().to_vec(),
         keys::<Forward>().to_vec(),
         keys::<Checker>().to_vec(),
         keys::<LayoutFuzz>().to_vec(),
@@ -335,6 +338,9 @@ struct LayoutStep {
     target_dir: Option<String>,
     /// Schema 1's `jobs`: `CARGO_BUILD_JOBS` for a step with its own `target_dir`.
     jobs: Option<u32>,
+    /// Schema 1's `fetch_results`: a gate fetches the covered result files before the step.
+    #[serde(default)]
+    fetch_results: bool,
     #[serde(default)]
     args: Vec<ArgsRow>,
 }
@@ -436,6 +442,7 @@ fn base_def(step: &LayoutStep, tier: &[Tier], role: Option<Role>) -> StepDef {
         matrix: None,
         readiness: None,
         unlisted: false,
+        fetch_results: step.fetch_results,
     }
 }
 
@@ -612,6 +619,7 @@ impl<'a> Builder<'a> {
                 })
                 .collect(),
             gate: layout.gate.clone().unwrap_or_default(),
+            results: layout.results.clone().unwrap_or_default(),
             steps: Vec::new(),
             derived: crate::config::Derived::default(),
         };

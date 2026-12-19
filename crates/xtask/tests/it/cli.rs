@@ -21,7 +21,7 @@ fn run_exits_2_for_an_unknown_command() {
 
 #[test]
 fn version_prints_the_crate_version() -> Result<(), String> {
-    assert_eq!(xtask::version_line(), "xtask 0.1.3");
+    assert_eq!(xtask::version_line(), "xtask 0.1.4");
     assert_eq!(run(&["--version"]), ExitCode::SUCCESS);
     for args in [&["--version"][..], &["-V"], &["xtask", "--version"]] {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_xtask"))
@@ -29,7 +29,7 @@ fn version_prints_the_crate_version() -> Result<(), String> {
             .output()
             .map_err(|e| e.to_string())?;
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
-        assert_eq!(String::from_utf8_lossy(&output.stdout), "xtask 0.1.3\n");
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "xtask 0.1.4\n");
     }
     Ok(())
 }

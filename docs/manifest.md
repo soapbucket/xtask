@@ -15,6 +15,7 @@ Every fact xtask knows about the workspace it gates comes from `.config/xtask.to
   - `after`, `reads` and `ignored.build.prebuild` must name declared steps.
   - `deadline` must name a built-in class or a `[deadline.<class>]` table.
   - A step with `role = "feature-matrix"` needs a `matrix` that names a `[feature_matrix.<package>]` table.
+  - `results.manifest` must be a file name with no `/`, `results.store` a `file://` or `s3://` URL, and each `results.covered` glob relative with no empty, `.` or `..` part.
 - `help`, `host-drift` and `worktree` run without a manifest. Every other command needs one.
 
 Paths in the manifest are relative to the workspace root unless the key says otherwise. Globs match path components: `*` matches within one component, `**` matches any number of whole components, and a glob ending in `/**` matches everything below its directory (`config::glob_match`).
@@ -215,6 +216,34 @@ The paths whose diff keeps a plain `check pr` whole. On a diff with none of them
 | `globs` | array of globs | `[]` | Durability and format paths, such as `crates/formats/**` or `fuzz/**`. |
 | `tokens` | array of strings | `[]` | Whole path tokens, split on `/`, `_`, `.` and `-`, that make any path a durability path, such as `atomic` or `barrier`. |
 
+## `[results]` (optional)
+
+Large result files can stay out of the repository. Each covered folder commits a manifest that lists every data file's path, size, SHA-256 and store key, and the files themselves live in a store. Without `covered`, no folder is covered and nothing changes.
+
+| Key | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `manifest` | string | `"results.toml"` | The manifest's file name inside each covered folder. |
+| `store` | string | none | The store's URL prefix: `file://<dir>` (a relative directory is read from the root) or `s3://<bucket>[/<prefix>]`. `results record` needs it. |
+| `covered` | array of globs | `[]` | The covered folders, such as `labs/*/results`. A covered folder inside another one belongs to the outer folder. |
+
+A manifest, as `results record` writes it:
+
+```toml
+store = "s3://example-bucket/results"
+
+[[file]]
+path = "run-1/latency.csv"
+size = 48213
+sha256 = "<64 lowercase hex digits>"
+key = "sha256/<the same digits>"
+```
+
+`store` is the store the files were recorded to; `results fetch` reads from it, so a later change to `results.store` does not strand older manifests. `path` is relative to the covered folder. `key` is relative to `store`; `record` writes content keys, so two folders that hold the same bytes share one object. Every table rejects unknown keys.
+
+A covered folder may also commit a `.gitignore`, so the data files stay untracked. Any other tracked file in it fails `results check`.
+
+An `s3://` store runs `aws s3 cp --only-show-errors` (or the program in `XTASK_RESULTS_AWS`) with the caller's environment. xtask reads, stores and prints no credential. When the copy fails, the error carries the last 5 lines of the CLI's stderr with every ARN replaced by `<arn>` and every 12-digit number by `<account>`.
+
 ## `[deadline.<class>]`
 
 A deadline class a step can name in `deadline`. Four classes are built in, and their variables always start with `XTASK_`, whatever `env_prefix` says:
@@ -273,6 +302,7 @@ One table per gate step, in plan order. Each tier walks the list in order and pl
 | `matrix` | string | none | The `[feature_matrix.<package>]` a `feature-matrix` step expands. |
 | `readiness` | table `{ package, query, file }` | none | A `run` step's host check: `cargo run -q -p <package> -- --root <root> <query> [<text of file>]`, run from the root, replies `{"reason": <text or null>}`. A reason plans the step as skipped with it, and the `run-prebuild` step it starts after is not planned. |
 | `unlisted` | boolean | `false` | Without its `demand` flag the batch lists no line for it, not even a skip. |
+| `fetch_results` | boolean | `false` | The step reads result files. Before a gate (`check pr`, `check batch`, `precheck`) starts it, xtask runs `results fetch --all` once for the run. A failed fetch fails the step without starting it and prints `results: <why>`. See [`[results]`](#results-optional). |
 
 ### Placeholders in `cmd`
 
@@ -344,7 +374,7 @@ A step without a role runs its `cmd`. A step with a role tells xtask what to bui
 
 A manifest with no `schema` key whose `[[step]]` tables carry argument rows (`[[step.args]]`), or that has a `[defer]` or `[deadlines]` table, is read in the step-args layout: the form a workspace writes when it copies its in-tree gate's constants. `crates/xtask/src/args_layout.rs` turns it into the schema 1 model above, so every planner rule is the same. Every table rejects unknown keys.
 
-Besides the layout keys below, `[repo]`, `[paths]` and `[packages]` take every schema 1 key of the same table (`paths.command_page`, `paths.link_allowlist`, `repo.env_prefix`, `packages.cache_sibling_walkers` and the rest), with the schema 1 meaning and default, and the schema 1 `[gate]` and `[forward]` tables pass through whole. A `[forward]` table replaces the forwarding derived from `[e2e]` and `[checker]` (read under its old name `[enginecheck]` too), so the commands keep their usage lines and summaries in `--help` and the command table, and `forward.release` applies. A key neither the layout nor schema 1 knows is an error that names the table and the key.
+Besides the layout keys below, `[repo]`, `[paths]` and `[packages]` take every schema 1 key of the same table (`paths.command_page`, `paths.link_allowlist`, `repo.env_prefix`, `packages.cache_sibling_walkers` and the rest), with the schema 1 meaning and default, and the schema 1 `[gate]`, `[results]` and `[forward]` tables pass through whole. A `[forward]` table replaces the forwarding derived from `[e2e]` and `[checker]` (read under its old name `[enginecheck]` too), so the commands keep their usage lines and summaries in `--help` and the command table, and `forward.release` applies. A key neither the layout nor schema 1 knows is an error that names the table and the key.
 
 | Key | What xtask makes of it |
 | --- | --- |
@@ -364,7 +394,7 @@ Besides the layout keys below, `[repo]`, `[paths]` and `[packages]` take every s
 | `[defer] steps` | `deferred = true` on those steps. |
 | `[deadlines.<class>] env, secs` | `[deadline.<class>]`; a class with no `secs` is no deadline. A step's `deadline = "none"` is none. |
 
-Each `[[step]]` has `name`, `lane`, `deadline`, `rules` (`include`, `skip` or `in_process:<runner>`), and optionally `in_process`, `group`, `fail_note`, `rustdocflags`, `precheck`, `triggers` (the schema 1 `when`), `with_all` (default: true with `triggers`, except for the `simd` step), `when_contains`, `seeds`, `passes`, `evidence`, `after`, `reads`, `target_dir` and `jobs` (the schema 1 keys; a step's own `target_dir` replaces the one the layout names for a companion suite or a run). Its role and tiers come from, in this order:
+Each `[[step]]` has `name`, `lane`, `deadline`, `rules` (`include`, `skip` or `in_process:<runner>`), and optionally `in_process`, `group`, `fail_note`, `rustdocflags`, `precheck`, `triggers` (the schema 1 `when`), `with_all` (default: true with `triggers`, except for the `simd` step), `when_contains`, `seeds`, `passes`, `evidence`, `after`, `reads`, `target_dir`, `jobs` and `fetch_results` (the schema 1 keys; a step's own `target_dir` replaces the one the layout names for a companion suite or a run). Its role and tiers come from, in this order:
 
 | Shape | Role and tiers |
 | --- | --- |
