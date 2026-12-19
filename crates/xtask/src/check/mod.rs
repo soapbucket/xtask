@@ -2893,14 +2893,23 @@ mod tests {
             ["demo-m5"]
         );
 
+        // An --only run starts the stale state over too; only a --from resume refuses it.
         let (mut plain, state) = seeded(None);
         let args = ["--base", "HEAD", "--only", "demo-m5"].map(str::to_owned);
-        let error = super::run_batch(&args, &mut plain, &mut Vec::new()).unwrap_err();
+        super::run_batch(&args, &mut plain, &mut Vec::new()).unwrap();
+        assert!(
+            !plain.ran().is_empty(),
+            "the single step runs on a fresh state"
+        );
+        assert_ne!(state.lock().unwrap().clone(), Some(stale.clone()));
+        let (mut resume, state) = seeded(None);
+        let args = ["--base", "HEAD", "--from", "demo-m5"].map(str::to_owned);
+        let error = super::run_batch(&args, &mut resume, &mut Vec::new()).unwrap_err();
         assert!(
             error.contains("adds only to the state of the same head, base and plan"),
             "{error}"
         );
-        assert!(plain.ran().is_empty(), "a stale plan runs nothing");
+        assert!(resume.ran().is_empty(), "a stale plan resumes nothing");
         assert_eq!(state.lock().unwrap().clone(), Some(stale.clone()));
     }
 

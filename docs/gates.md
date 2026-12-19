@@ -130,7 +130,7 @@ start test
 ...
 ```
 
-A step is marked `start` before it runs and `ok` or `fail` when it ends, and the whole file is rewritten each time. A full run starts the state over when the head, base or plan digest differs. A `--only`, `--except` or `--from` run adds to the state of the same head, base and plan and refuses any other. That is how a batch cut off partway is finished at the same head: run `--from <step>`, or `--from <step> --resume <log>` to seed the state from the cut-off run's log.
+A step is marked `start` before it runs and `ok` or `fail` when it ends, and the whole file is rewritten each time. A full run starts the state over when the head, base or plan digest differs. An `--only` or `--except` run adds to the state of the same head, base and plan and starts any other state over (it never prints a green record, and a single-step check on a reused checkout would otherwise always find the last batch's state). A `--from` run resumes: it adds only to the state of the same head, base and plan and refuses any other. That is how a batch cut off partway is finished at the same head: run `--from <step>`, or `--from <step> --resume <log>` to seed the state from the cut-off run's log.
 
 Once the state holds an ok result for every step of the full plan, a run that was not `--only` or `--except` prints the record on stdout:
 

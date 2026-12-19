@@ -2147,14 +2147,25 @@ fn a_resume_at_another_head_base_or_plan_is_refused() -> Result<(), String> {
             change(&mut next);
             let args: Vec<&str> = extra.iter().chain(filter).copied().collect();
             let (result, lines) = batch_raw(&next, &args)?;
-            let error = result.err().unwrap_or_default();
-            assert!(
-                error.contains("is not this run's state")
-                    && error.contains("adds only to the state of the same head, base and plan"),
-                "{why} {filter:?}: {error} {lines:?}"
-            );
-            assert!(next.inner.ran_steps().is_empty(), "{why} {filter:?}");
-            assert_eq!(next.state(), state, "{why} {filter:?}");
+            if filter[0] == "--from" {
+                // A resume adds only to the state of the same key: it refuses another key's state.
+                let error = result.err().unwrap_or_default();
+                assert!(
+                    error.contains("is not this run's state")
+                        && error.contains("adds only to the state of the same head, base and plan"),
+                    "{why} {filter:?}: {error} {lines:?}"
+                );
+                assert!(next.inner.ran_steps().is_empty(), "{why} {filter:?}");
+                assert_eq!(next.state(), state, "{why} {filter:?}");
+            } else {
+                // An --only or --except run starts a fresh state at its own key and runs its step
+                // (Dec 2026: a single-step check on a warm checkout always found the last batch's
+                // state and was refused). It never prints a green record.
+                assert!(result.is_ok(), "{why} {filter:?}: {result:?} {lines:?}");
+                assert!(!next.inner.ran_steps().is_empty(), "{why} {filter:?}");
+                assert_ne!(next.state(), state, "{why} {filter:?}");
+                assert_eq!(green_record(&lines), None, "{why} {filter:?}");
+            }
         }
         // A full run at the new key starts the state over and goes green.
         let mut fresh = resumed(&changed, &state);
@@ -2452,14 +2463,14 @@ fn a_torn_state_line_never_leaves_an_earlier_pass_in_force() -> Result<(), Strin
     rerun.inner.panicking = Some("demo-m5");
     // The rerun ends inside its step (a panic) or is refused; either way it records no result.
     drop(batch_raw(&rerun, &["--only", "demo-m5"]));
+    // The --only rerun starts the damaged state over (only a --from resume refuses one), so the
+    // earlier pass of demo-m5 is gone, and the finishing --from prints no record because
+    // demo-m5 has no ok result at this key.
+    let restarted = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    assert!(!restarted.contains("ok demo-m5"), "{restarted}");
     let finish = on_disk(&changed, &scratch);
     let (result, lines) = batch_raw(&finish, &["--from", "fault-scan"])?;
     assert_eq!(green_record(&lines), None, "{result:?} {lines:?}");
-    let error = result.err().unwrap_or_default();
-    assert!(
-        error.contains(BATCH_STATE) && error.contains("run the full batch"),
-        "{error} {lines:?}"
-    );
     let mut full = on_disk(&changed, &scratch);
     let (ok, lines) = batch(&mut full, &[])?;
     assert!(ok, "{lines:?}");
