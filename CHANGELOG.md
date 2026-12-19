@@ -2,7 +2,12 @@
 
 Releases of xtask, newest first. Each entry names the manifest changes and the changed commands, flags and exit codes a workspace has to know about before it moves its pin. See [docs/releasing.md](docs/releasing.md).
 
-## Unreleased
+## 0.1.5
+
+- `check batch --only` and `--except` start a state from another head, base or plan over instead of refusing it; `--from` still refuses. A single-step check on a reused checkout no longer fails on the last batch's state.
+- The crate version is 0.1.5.
+
+## 0.1.4
 
 - Manifest: `[results]` with `manifest` (default `results.toml`), `store` (a `file://` or `s3://` URL prefix) and `covered` (globs of folders whose data files are listed, not committed), and the step key `fetch_results`. All default off.
 - New commands: `results record <name>` copies a covered folder's data files to the store under content keys and writes its manifest (path, size, SHA-256, key); `results fetch <name>|--all [--force]` downloads and verifies every listed file and refuses a SHA-256 or size mismatch; `results check` exits 1 on a committed data file in a covered folder or a malformed manifest. An `s3://` store runs `aws s3 cp` (or `XTASK_RESULTS_AWS`); its errors mask ARNs and account numbers.

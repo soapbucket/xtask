@@ -86,7 +86,7 @@ The batch gate: the manifest's `batch` steps on the whole workspace, at `HEAD`, 
 | `--no-test-cache` | Do not use the test cache. |
 | `--plan-only` | Prints the plan as JSON lines, as in `check pr`, and runs nothing. It needs no clean tree, memory floor or state lock. Cannot be combined with `--hosts`, `--shard` or `--resume`. |
 | `--<word>` | Plans every step whose `demand` is `<word>`. Without the flag those steps show `skipped: on demand (--<word>)`. |
-| `--only`, `--except`, `--from` | As in `check pr`. A selected run adds results to the state of the same head, base and plan, and refuses any other state. A step that reads a release build keeps that build step, with a note. |
+| `--only`, `--except`, `--from` | As in `check pr`. A selected run adds results to the state of the same head, base and plan. `--only` and `--except` start any other state over; `--from` refuses it. A step that reads a release build keeps that build step, with a note. |
 | `--resume <log>` | With `--from` only: seeds the state from an earlier run's log. |
 | `--hosts <2\|3>` | Splits the batch across 2 or 3 burst hosts and joins their logs. Needs `--base` and `<PREFIX>_TRAIN_BURST`. Cannot be combined with a selection, `--resume` or `--shard`. |
 | `--times <log>` | With `--hosts` only: step times the split is picked from. |

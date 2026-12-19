@@ -887,8 +887,12 @@ pub fn run_batch(
         None => Vec::new(),
     };
     // A `--shard` run starts a stale state over, as a full run does: a reused warm checkout keeps
-    // the state of its last batch, and the driver joins only this run's log (#5677).
-    let refuse_other = partial.is_some() && shard_host.is_none();
+    // the state of its last batch, and the driver joins only this run's log (#5677). So does an
+    // `--only` or `--except` run: it never prints a green record, so a fresh state at its own key
+    // cannot certify anything, and a single-step check on a warm checkout always finds the last
+    // batch's state. Only `--from`, which resumes a cut-off run, refuses another key's state.
+    let refuse_other =
+        partial.is_some() && shard_host.is_none() && matches!(selection, Selection::From(_));
     let state = Mutex::new(open_state(runner, &key, refuse_other)?);
     writeln!(out, "scope: all").map_err(|e| e.to_string())?;
     writeln!(out, "base: {base} ({source})").map_err(|e| e.to_string())?;
@@ -1719,8 +1723,8 @@ fn seed_from_log(
 }
 
 /// Opens the batch state for a run at `key` and returns its statuses. A state at the same key
-/// takes this run's results too. A full run starts any other state, or a damaged one, over; a
-/// `partial` run (`--only`, `--except`, `--from`) refuses it, so a resume never adds to the
+/// takes this run's results too. A full, `--only` or `--except` run starts any other state, or a
+/// damaged one, over; a `--from` resume (`partial`) refuses it, so a resume never adds to the
 /// results of another head, base or plan, or to a file it cannot read whole. No file is no state.
 ///
 /// # Errors
@@ -1736,8 +1740,8 @@ fn open_state(runner: &mut dyn BatchRunner, key: &Key, partial: bool) -> Result<
     };
     match why {
         Some(why) if partial => Err(format!(
-            "check batch: {why}; a run with --only, --except or --from adds only to the state of \
-             the same head, base and plan: run the full batch, which starts the state over"
+            "check batch: {why}; a run with --from adds only to the state of the same head, base \
+             and plan: run the full batch, which starts the state over"
         )),
         _ => {
             let found = Found::new();
