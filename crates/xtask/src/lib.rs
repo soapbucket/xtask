@@ -27,6 +27,7 @@ pub mod notices;
 pub mod precheck_output;
 pub mod product_build;
 pub mod readiness;
+pub mod results;
 pub mod run_log;
 pub mod summary;
 pub mod test_budget;

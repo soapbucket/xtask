@@ -1342,6 +1342,13 @@ fn run_step_detailed_inner(
         return Ok(ended(false));
     }
     let spec = steps::lookup(step.name);
+    if spec.is_some_and(|spec| spec.def.fetch_results)
+        && let Err(why) = crate::results::fetch_for_gate(root)
+    {
+        // A step that reads result files does not start without them.
+        writeln!(diagnostics, "results: {why}").map_err(|e| e.to_string())?;
+        return Ok(ended(false));
+    }
     if let Some(spec) = spec {
         if let Some(in_process) = spec.in_process {
             return in_process.run(root, step, diagnostics).map(ended);

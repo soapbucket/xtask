@@ -75,6 +75,11 @@ per_crate_compile = "divergent"
 doctests = "found"
 beside = { cpus = 4, memory_gib = 16 }
 
+[results]
+manifest = "results.toml"
+store = "s3://made-up-bucket/meadow-results"
+covered = ["labs/*/results"]
+
 [forward]
 package = "ember"
 release = ["host-probe"]
@@ -241,5 +246,6 @@ deadline = "open"
 rules = "skip"
 after = "instr"
 reads = ["test-many-seeds"]
+fetch_results = true
 [[step.args]]
 args = ["run", "--locked", "-p", "ember", "--", "demo", "all", "--seeds", "{seeds}", "--evidence", "target/xtask/batch-evidence"]
