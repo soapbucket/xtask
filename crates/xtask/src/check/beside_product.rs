@@ -32,6 +32,7 @@ pub(super) struct BesideProduct {
     pub(super) blocks: Option<Arc<Blocks>>,
     product: usize,
     pub(super) main: usize,
+    tests: Step,
     build: EarlyBuild,
 }
 
@@ -55,6 +56,14 @@ fn pair(plans: &[Plan]) -> Option<(usize, usize)> {
                 || a.starts_with("--config=")
         });
     (product < main && builds).then_some((product, main))
+}
+
+/// The `tests` step as a build: `CargoPhase::Build` adds `--no-run`, and nextest refuses that
+/// beside `--no-fail-fast`, which has no say in a build.
+fn build_only(step: &Step) -> Step {
+    let mut step = step.clone();
+    step.args.retain(|word| word != "--no-fail-fast");
+    step
 }
 
 fn big_enough(cpus: usize, memory_gib: Option<u64>) -> bool {
@@ -89,6 +98,7 @@ impl BesideProduct {
         run: CargoRun,
     ) -> Option<Self> {
         let (product, main) = pair(plans)?;
+        let tests = build_only(&plans.get(main)?.step);
         let scratch = crate::tempdir::TempDir::with_prefix("xtask-dev-node").ok()?;
         Some(Self {
             run,
@@ -101,6 +111,7 @@ impl BesideProduct {
             blocks: None,
             product,
             main,
+            tests,
             build: EarlyBuild::default(),
         })
     }
@@ -114,9 +125,9 @@ impl BesideProduct {
     pub(super) fn start<'scope, 'env: 'scope>(
         &'env self,
         scope: &'scope std::thread::Scope<'scope, 'env>,
-        step: &'env Step,
         stop: &'env AtomicBool,
     ) {
+        let step = &self.tests;
         event(
             self.timing,
             format_args!("{} builds beside the product", step.name),
@@ -253,7 +264,14 @@ mod tests {
             },
             run(cargo_step(
                 "test",
-                &["nextest", "run", "--profile", "pr", "--workspace"],
+                &[
+                    "nextest",
+                    "run",
+                    "--profile",
+                    "pr",
+                    "--workspace",
+                    "--no-fail-fast",
+                ],
                 None,
             )),
             run(cargo_step("doctests", &["test", "--doc"], None)),
@@ -288,6 +306,7 @@ mod tests {
                 if matches!(phase, CargoPhase::Build(32)) {
                     assert_eq!(step.name, "test");
                     assert!(node.is_none());
+                    assert!(step.args.iter().all(|word| word != "--no-fail-fast"));
                     mark(root, "tests-building")?;
                     if let Some(sender) = sender {
                         sender();
@@ -301,6 +320,7 @@ mod tests {
                 let node = node.ok_or("no staged binary path")?;
                 if step.name == "test" {
                     assert!(limit.is_some());
+                    assert!(step.args.iter().any(|word| word == "--no-fail-fast"));
                     assert!(node.exists() && root.join("tests-built").exists());
                     return mark(root, "tests-ran").map(|()| StepResult::Ok(None));
                 }

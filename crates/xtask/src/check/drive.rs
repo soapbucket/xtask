@@ -2611,9 +2611,8 @@ fn run_plan(
             }
             if let Some(product) = &product
                 && product.starts_at(index)
-                && let Some(tests) = plans.get(product.main)
             {
-                product.start(scope, &tests.step, &stop);
+                product.start(scope, &stop);
             }
             let mut run = || {
                 begin(clock, &plan.step)?;
