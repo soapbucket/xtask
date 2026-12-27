@@ -3768,6 +3768,15 @@ build\ *)
     echo build >> .git/build-started
     printf '%s\n' '{"reason":"compiler-artifact","target":{"name":"other"},"executable":"/wrong"}'
     printf '%s\n' '{"reason":"compiler-message","target":{"name":"serverd"},"executable":"/wrong"}'
+    if [ "$FIXTURE_MODE" = fails ]; then
+        # Fails once the test build has a compiler, or after 5 s when the builds run in turn.
+        tries=0
+        while [ ! -s .git/compiler ] && [ "$tries" -lt 50 ]; do
+            sleep 0.1
+            tries=$((tries + 1))
+        done
+        exit 1
+    fi
     if [ "$FIXTURE_MODE" != unreported ]; then
         if [ "$FIXTURE_MODE" = valid ]; then
             printf 'built node\n' > "$FIXTURE_ARTIFACT"
@@ -3780,6 +3789,18 @@ build\ *)
     fi
     ;;
 'nextest run')
+    case " $* " in
+    *' --no-run '*)
+        # The build beside the product, on a host large enough: it has no staged node yet.
+        test -z "${EMBER_TEST_NIMBUS:-}"
+        if [ "$FIXTURE_MODE" = fails ]; then
+            sleep 60 &
+            echo $! > .git/compiler
+            wait
+        fi
+        exit 0
+        ;;
+    esac
     case " $* " in
     *' --profile pr '*)
         suite=main
@@ -3848,6 +3869,38 @@ fn steps_share_one_staged_dev_node_until_both_suites_exit() -> Result<(), String
         );
     }
     resumed_batch_node(&["fresh"])
+}
+
+/// A product build that fails ends the test build beside it, with the compilers it started. On a
+/// smaller host the test build never starts.
+#[test]
+fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
+    let scratch = scratch_store("fails-beside")?;
+    let dir = &scratch.0;
+    let (output, _) = dev_node_gate(dir, "fails")?;
+    assert!(!output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("step build-test-dev-node: FAIL"),
+        "{output:?}"
+    );
+    assert!(stdout.contains("step test: not run"), "{output:?}");
+    if let Ok(pid) = std::fs::read_to_string(dir.join(".git/compiler")) {
+        // The system reaps the killed process a moment after the gate ends.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let alive = Command::new("kill")
+                .args(["-0", pid.trim()])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !alive.status.success() {
+                break;
+            }
+            assert!(std::time::Instant::now() < end, "compiler {pid} still runs");
+            std::thread::park_timeout(std::time::Duration::from_millis(50));
+        }
+    }
+    Ok(())
 }
 
 /// The line of a step skipped for a missing tool (#6163).

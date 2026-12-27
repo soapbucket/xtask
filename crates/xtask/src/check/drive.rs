@@ -1356,7 +1356,7 @@ impl ScheduledBuilds {
             )
         });
         (!stop.load(Ordering::SeqCst))
-            .then(|| outcome.map(|(result, seconds)| (result, elapsed.as_secs_f64() + seconds)))
+            .then(|| within_deadline(step, outcome, elapsed, limit))
     }
 
     fn finish(self) {
@@ -1385,6 +1385,24 @@ impl ScheduledBuilds {
             }
         }
     }
+}
+
+/// The outcome of a suite that had what its build left of the deadline they share: the seconds of
+/// both, and a failure when a pass came after the deadline.
+fn within_deadline(step: &Step, outcome: Outcome, built: Duration, limit: Duration) -> Outcome {
+    let (result, seconds) = outcome?;
+    let seconds = built.as_secs_f64() + seconds;
+    if matches!(result, super::StepResult::Ok(_)) && seconds >= limit.as_secs_f64() {
+        // A diagnostics line that cannot be written must not hide the failure.
+        drop(writeln!(
+            step_output(),
+            "step {}: passed after its {}s deadline, which covers its build and its run",
+            step.name,
+            limit.as_secs()
+        ));
+        return Ok((super::StepResult::Failed, seconds));
+    }
+    Ok((result, seconds))
 }
 
 fn start_build<'scope, 'env: 'scope, F>(

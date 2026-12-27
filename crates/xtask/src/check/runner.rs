@@ -1360,6 +1360,8 @@ fn run_step_detailed_inner(
             return in_process.run(root, step, diagnostics).map(ended);
         }
     }
+    // The deadline covers the setup below too: a suite may have only a little of it left.
+    let entered = Instant::now();
     // A report this step will write is removed first, so a later step never reads a stale one.
     let build_only = matches!(options.phase, CargoPhase::Build(_));
     let evidence_spec = spec.is_some_and(|spec| spec.evidence);
@@ -1529,10 +1531,11 @@ fn run_step_detailed_inner(
         started();
     }
     // Drain stdout beside stderr so a full pipe never stalls the child.
+    let left = deadline.map(|limit| limit.saturating_sub(entered.elapsed()));
     let (captured, summary, status) = std::thread::scope(|scope| {
         let (done_tx, done_rx) = std::sync::mpsc::channel();
         let stop = options.stop;
-        let waiter = scope.spawn(move || wait_for_step(child, deadline, &done_rx, &outputs, stop));
+        let waiter = scope.spawn(move || wait_for_step(child, left, &done_rx, &outputs, stop));
         let reader = stdout.map(|mut out| {
             let forward = forward.clone();
             let label = &label;

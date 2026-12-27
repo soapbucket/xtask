@@ -4,21 +4,23 @@
 //! lock. The plan, its order and its result lines stay as they are: the `tests` step reports the
 //! time of its build and of its run, and its deadline covers both.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use super::{
     BlockHandle, Blocks, BuildResult, CargoPhase, CargoRun, EarlyBuild, Kind, Outcome, Plan, Role,
-    Runner, Schedule, Step, StepContext, Timing, event, host_memory_gib, run_train_step, spec,
-    start_build, step_deadline, stock_build_dirs, timed,
+    Runner, Schedule, Step, StepContext, Timing, event, host_memory_gib, resolve_directory,
+    run_train_step, spec, start_build, step_command, step_deadline, stock_build_dirs, timed,
+    within_deadline,
 };
 use crate::check::{DetachedRun, StepResult};
 
-/// The smallest host the overlap was measured on: 32 CPUs and 64 GiB, of which a 64 GiB host
-/// reports a little less.
+/// The smallest host the overlap was measured on: 32 CPUs and 64 GiB. The kernel keeps part of
+/// the memory for itself: such a host reports 63,129 MiB, which reads as 61 whole GiB.
 const MIN_CPUS: usize = 32;
-const MIN_MEMORY_GIB: u64 = 60;
+const MIN_MEMORY_GIB: u64 = 61;
 
 pub(super) struct BesideProduct {
     run: CargoRun,
@@ -36,8 +38,30 @@ pub(super) struct BesideProduct {
     build: EarlyBuild,
 }
 
-/// The product build and the `tests` step after it, when both run on the chain.
-fn pair(plans: &[Plan]) -> Option<(usize, usize)> {
+/// What the manifest says about the `tests` step that decides whether it may build early.
+struct Needs {
+    /// The steps it starts after or reads.
+    inputs: Vec<&'static str>,
+    /// Whether it has a deadline, which its early build has to share.
+    limited: bool,
+}
+
+fn needs(step: &Step) -> Needs {
+    Needs {
+        inputs: spec::lookup(step.name).map_or_else(Vec::new, |spec| {
+            spec.after
+                .into_iter()
+                .chain(spec.reads.iter().copied())
+                .collect()
+        }),
+        limited: step_deadline(step).is_some(),
+    }
+}
+
+/// The product build and the `tests` step after it, when both run on the chain and the tests may
+/// build that early: they have a deadline, and every step they wait for ends before the product
+/// build starts.
+fn pair(plans: &[Plan], needs: impl Fn(&Step) -> Needs) -> Option<(usize, usize)> {
     let only = |role: Role| {
         let mut found = plans
             .iter()
@@ -55,7 +79,42 @@ fn pair(plans: &[Plan]) -> Option<(usize, usize)> {
                 || a.starts_with("--target-dir=")
                 || a.starts_with("--config=")
         });
-    (product < main && builds).then_some((product, main))
+    let needs = needs(step);
+    // The chain has finished only its own earlier steps when it reaches the product build.
+    let ready = plans.iter().enumerate().all(|(index, plan)| {
+        !needs.inputs.contains(&plan.step.name)
+            || (index < product && matches!(plan.kind, Kind::Run))
+    });
+    (product < main && builds && needs.limited && ready).then_some((product, main))
+}
+
+/// The target directory `command` builds in: its flag, its own environment, then this process's.
+fn target_of(root: &Path, command: &Command) -> Option<PathBuf> {
+    let args: Vec<_> = command.get_args().collect();
+    let flag = args
+        .iter()
+        .position(|arg| *arg == "--target-dir")
+        .and_then(|at| args.get(at + 1))
+        .map(PathBuf::from);
+    let own = || {
+        let (_, value) = command
+            .get_envs()
+            .find(|(name, _)| *name == "CARGO_TARGET_DIR")?;
+        value.map(PathBuf::from)
+    };
+    let target = flag
+        .or_else(own)
+        .or_else(|| std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("target"));
+    resolve_directory(&root.join(target))
+}
+
+/// Whether the two commands build in directories of their own, so neither waits for the other's
+/// Cargo lock.
+fn separate_targets(root: &Path, product: &Command, tests: &Command) -> bool {
+    target_of(root, product)
+        .zip(target_of(root, tests))
+        .is_some_and(|(product, tests)| product != tests)
 }
 
 /// The `tests` step as a build: `CargoPhase::Build` adds `--no-run`, and nextest refuses that
@@ -97,8 +156,12 @@ impl BesideProduct {
         context: Option<Arc<StepContext>>,
         run: CargoRun,
     ) -> Option<Self> {
-        let (product, main) = pair(plans)?;
+        let (product, main) = pair(plans, needs)?;
         let tests = build_only(&plans.get(main)?.step);
+        let command = |step| step_command(&root, step, cfg!(target_os = "macos"));
+        if !separate_targets(&root, &command(&plans.get(product)?.step), &command(&tests)) {
+            return None;
+        }
         let scratch = crate::tempdir::TempDir::with_prefix("xtask-dev-node").ok()?;
         Some(Self {
             run,
@@ -190,21 +253,19 @@ impl BesideProduct {
         if left.is_zero() {
             return Some(Ok((StepResult::Failed, elapsed.as_secs_f64())));
         }
-        Some(
-            timed(|| {
-                (self.run)(
-                    &self.root,
-                    step,
-                    CargoPhase::Stock,
-                    Some(left),
-                    // A failure elsewhere does not end a started suite, as without the overlap.
-                    &AtomicBool::new(false),
-                    None,
-                    (Some(&self.node), self.context.as_deref()),
-                )
-            })
-            .map(|(result, seconds)| (result, elapsed.as_secs_f64() + seconds)),
-        )
+        let outcome = timed(|| {
+            (self.run)(
+                &self.root,
+                step,
+                CargoPhase::Stock,
+                Some(left),
+                // A failure elsewhere does not end a started suite, as without the overlap.
+                &AtomicBool::new(false),
+                None,
+                (Some(&self.node), self.context.as_deref()),
+            )
+        });
+        Some(within_deadline(step, outcome, elapsed, limit))
     }
 
     pub(super) fn failure(&self) -> Option<Outcome> {
@@ -214,12 +275,13 @@ impl BesideProduct {
 
 #[cfg(test)]
 mod tests {
-    use super::{BesideProduct, big_enough, pair};
+    use super::{BesideProduct, Needs, big_enough, needs, pair, separate_targets};
     use crate::check::drive::{
-        CargoPhase, Kind, Plan, PoolConfig, Role, cargo_step, run_plan, spec,
+        BuildResult, CargoPhase, Kind, Plan, PoolConfig, Role, cargo_step, run_plan, spec,
     };
     use crate::check::{DetachedRun, Runner, Step, StepResult, WorkspaceGraph, plan_pr};
     use std::path::{Path, PathBuf};
+    use std::process::Command;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
@@ -402,6 +464,7 @@ mod tests {
 
     #[test]
     fn only_a_plan_that_runs_both_steps_in_order_overlaps() {
+        let pair = |plans: &[Plan]| pair(plans, needs);
         assert_eq!(pair(&gate()), Some((0, 2)));
         let mut swapped = gate();
         swapped.swap(0, 2);
@@ -420,9 +483,108 @@ mod tests {
 
     #[test]
     fn a_smaller_host_builds_in_turn() {
-        assert!(big_enough(32, Some(61)));
+        // A 64 GiB host reports 63,129 MiB.
+        assert!(big_enough(32, Some(63_129 / 1024)));
         assert!(!big_enough(16, Some(61)));
-        assert!(!big_enough(32, Some(31)));
+        assert!(!big_enough(32, Some(60)));
         assert!(!big_enough(32, None));
+    }
+
+    #[test]
+    fn a_suite_with_an_input_still_running_does_not_build_early() {
+        assert_eq!(
+            needs(&cargo_step("instr", &[], None)).inputs,
+            ["build-instr-stage"]
+        );
+        let after = |_: &Step| Needs {
+            inputs: vec!["seed"],
+            limited: true,
+        };
+        let with_seed = |at: usize, kind: Kind| {
+            let mut plans = gate();
+            plans.insert(
+                at,
+                Plan {
+                    step: cargo_step("seed", &["build"], None),
+                    kind,
+                },
+            );
+            plans
+        };
+        assert_eq!(pair(&gate(), after), Some((0, 2)), "not in this plan");
+        assert_eq!(pair(&with_seed(0, Kind::Run), after), Some((1, 3)));
+        assert_eq!(pair(&with_seed(0, Kind::Beside), after), None);
+        assert_eq!(pair(&with_seed(0, Kind::Detached), after), None);
+        assert_eq!(pair(&with_seed(1, Kind::Run), after), None);
+    }
+
+    #[test]
+    fn a_suite_without_a_deadline_builds_in_turn() {
+        assert!(needs(&gate()[2].step).limited);
+        assert!(!needs(&cargo_step("no-such-step", &["nextest"], None)).limited);
+        let unlimited = |_: &Step| Needs {
+            inputs: Vec::new(),
+            limited: false,
+        };
+        assert_eq!(pair(&gate(), unlimited), None);
+    }
+
+    #[test]
+    fn a_pass_after_the_shared_deadline_fails_the_suite() {
+        let tmp = crate::tempdir::TempDir::new().unwrap();
+        let plans = gate();
+        for (limit, passes) in [
+            (Duration::from_millis(1_010), false),
+            (Duration::from_secs(600), true),
+        ] {
+            let product = BesideProduct::with(
+                &plans,
+                tmp.path().to_owned(),
+                32,
+                None,
+                |_, _, _, limit, ..| {
+                    assert!(limit.is_some_and(|left| left <= Duration::from_secs(599)));
+                    std::thread::park_timeout(Duration::from_millis(50));
+                    let end = Instant::now() + Duration::from_millis(50);
+                    while Instant::now() < end {
+                        std::thread::yield_now();
+                    }
+                    Ok(StepResult::Ok(None))
+                },
+            )
+            .unwrap();
+            product.build.publish(BuildResult::Ready {
+                elapsed: Duration::from_secs(1),
+                limit,
+            });
+            let (result, seconds) = product.run_tests(&plans[2].step).unwrap().unwrap();
+            assert_eq!(matches!(result, StepResult::Ok(_)), passes);
+            assert!(seconds > 1.0);
+        }
+    }
+
+    #[test]
+    fn builds_that_share_a_target_directory_do_not_overlap() {
+        let root = crate::tempdir::TempDir::new().unwrap();
+        let mut product = Command::new("cargo");
+        product
+            .args(["build", "--target-dir"])
+            .arg(root.path().join("target/demo"));
+        let tests = |dir: &str| {
+            let mut command = Command::new("cargo");
+            command.env("CARGO_TARGET_DIR", dir);
+            command
+        };
+        assert!(separate_targets(root.path(), &product, &tests("target")));
+        assert!(!separate_targets(
+            root.path(),
+            &product,
+            &tests("target/demo")
+        ));
+        assert!(!separate_targets(
+            root.path(),
+            &product,
+            &tests("./target/demo/")
+        ));
     }
 }
