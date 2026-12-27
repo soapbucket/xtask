@@ -1355,8 +1355,7 @@ impl ScheduledBuilds {
                 (self.dev_node.as_deref(), self.context.as_deref()),
             )
         });
-        (!stop.load(Ordering::SeqCst))
-            .then(|| within_deadline(step, outcome, elapsed, limit))
+        (!stop.load(Ordering::SeqCst)).then(|| within_deadline(step, outcome, elapsed, limit))
     }
 
     fn finish(self) {

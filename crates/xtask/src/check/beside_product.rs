@@ -547,18 +547,14 @@ mod tests {
 
     #[test]
     fn a_suite_that_waits_for_a_running_group_does_not_build_early() {
-        let member = crate::config::active()
-            .steps
-            .iter()
-            .find(|s| s.role == Some(Role::FeatureMatrix))
-            .unwrap();
-        let group = spec::lookup(&member.name).unwrap().group.unwrap();
+        let member = plan_pr::matrix_steps_all().remove(0);
+        let group = spec::lookup(member.name).unwrap().group.unwrap();
         let with_group = |at: usize| {
             let mut plans = gate();
             plans.insert(
                 at,
                 Plan {
-                    step: plan_pr::plain_step(member, 0),
+                    step: member.clone(),
                     kind: Kind::Beside,
                 },
             );
