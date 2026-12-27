@@ -355,7 +355,7 @@ The variable named by `repo.seeds.env` sets the batch seed count. The variable n
 | Variable | Effect |
 | --- | --- |
 | `XTASK_GATE_MEASURE=1` | Prints step timing lines on stderr while a gate runs. |
-| `XTASK_GATE_SCHEDULE` | `serial`, `scratch` or `warm`: how `check pr` starts its early Cargo builds. `serial` turns them off. |
+| `XTASK_GATE_SCHEDULE` | `serial`, `scratch` or `warm`: how `check pr` starts its early Cargo builds. `serial` turns them off, and the test build beside the product build too. |
 | `XTASK_GATE_SPLIT` | `1`, `2` or `3`, with `XTASK_GATE_SCHEDULE=scratch` or `warm`. |
 
 ### Set by xtask for its children
