@@ -2302,6 +2302,9 @@ fn cargo_spawn_failure_exits_2() -> Result<(), String> {
         .args(["check", "pr", "--base", "HEAD"])
         .current_dir(dir)
         .env("CARGO", "/nonexistent/serverd-no-cargo")
+        // The run log goes in the target directory, which this repository does not ignore. Under
+        // `target/` it would count as a changed file and widen the scope to all.
+        .env("CARGO_TARGET_DIR", dir.join(".git/target"))
         .env_remove("TESTSLOT")
         .output()
         .map_err(|e| e.to_string())?;
