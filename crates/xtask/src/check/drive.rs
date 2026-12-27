@@ -20,6 +20,10 @@ use crate::run_log::Verdict;
 use super::steps as spec;
 use super::{DetachedRun, Runner, Step, StopHook};
 
+#[path = "beside_product.rs"]
+mod product;
+use product::BesideProduct;
+
 /// Set once when a step's thread ends; a step that reads that step's build waits on it.
 #[derive(Default)]
 struct Ended {
@@ -327,6 +331,8 @@ struct PoolConfig {
     bound: usize,
     /// How many beside steps run at once; `None` starts each when the chain reaches it.
     beside: Option<usize>,
+    /// The test build that runs beside the product build, when the host and the plan allow it.
+    product: Option<BesideProduct>,
     sink: Box<dyn Terminal>,
 }
 
@@ -340,6 +346,7 @@ impl Default for PoolConfig {
                 .beside
                 .as_ref()
                 .map(|cap| cap.bound(cores, host_memory_gib())),
+            product: None,
             sink: Box::new(Console),
         }
     }
@@ -1348,8 +1355,7 @@ impl ScheduledBuilds {
                 (self.dev_node.as_deref(), self.context.as_deref()),
             )
         });
-        (!stop.load(Ordering::SeqCst))
-            .then(|| outcome.map(|(result, seconds)| (result, elapsed.as_secs_f64() + seconds)))
+        (!stop.load(Ordering::SeqCst)).then(|| within_deadline(step, outcome, elapsed, limit))
     }
 
     fn finish(self) {
@@ -1378,6 +1384,24 @@ impl ScheduledBuilds {
             }
         }
     }
+}
+
+/// The outcome of a suite that had what its build left of the deadline they share: the seconds of
+/// both, and a failure when a pass came after the deadline.
+fn within_deadline(step: &Step, outcome: Outcome, built: Duration, limit: Duration) -> Outcome {
+    let (result, seconds) = outcome?;
+    let seconds = built.as_secs_f64() + seconds;
+    if matches!(result, super::StepResult::Ok(_)) && seconds >= limit.as_secs_f64() {
+        // A diagnostics line that cannot be written must not hide the failure.
+        drop(writeln!(
+            step_output(),
+            "step {}: passed after its {}s deadline, which covers its build and its run",
+            step.name,
+            limit.as_secs()
+        ));
+        return Ok((super::StepResult::Failed, seconds));
+    }
+    Ok((result, seconds))
 }
 
 fn start_build<'scope, 'env: 'scope, F>(
@@ -2257,6 +2281,20 @@ pub(super) fn drive_selected_with(
         builds.timing = timing;
         builds.context = context.cloned();
     }
+    // `check pr` only: the batch records each step's start and end in its state.
+    let mut product =
+        if early.is_none() && cache.is_none() && matches!(progress_lines, Progress::Quiet) {
+            BesideProduct::prepare(&plans, runner, schedule, context.cloned())
+        } else {
+            None
+        };
+    if let Some(product) = &mut product {
+        product.timing = timing;
+    }
+    let pool = PoolConfig {
+        product,
+        ..PoolConfig::default()
+    };
     run_plan(
         plans,
         partial,
@@ -2264,7 +2302,7 @@ pub(super) fn drive_selected_with(
         out,
         (clock, timing),
         early,
-        (cache, context, PoolConfig::default()),
+        (cache, context, pool),
     )
 }
 
@@ -2303,6 +2341,7 @@ fn run_plan(
         PoolConfig {
             bound,
             beside,
+            mut product,
             sink,
         },
     ): (
@@ -2332,9 +2371,10 @@ fn run_plan(
     // A step's block ends when every thread that works for it has ended: two for a suite whose
     // build runs on its own thread, one for any other started step, none for a step that never
     // starts.
-    let suites: Vec<usize> = early
+    let mut suites: Vec<usize> = early
         .as_ref()
         .map_or_default(|early| early.suites().map(|(index, _, _)| index).collect());
+    suites.extend(product.as_ref().map(|product| product.main));
     let blocks = Blocks::new(
         starts
             .iter()
@@ -2352,6 +2392,10 @@ fn run_plan(
     if let Some(early) = early.as_mut() {
         early.blocks = Some(Arc::clone(&blocks));
     }
+    if let Some(product) = product.as_mut() {
+        product.blocks = Some(Arc::clone(&blocks));
+    }
+    let product = product;
     let mut group_started = vec![false; groups.len()];
     let mut group_joined = vec![false; groups.len()];
     // Detached steps all start in the first pass. A beside step becomes a
@@ -2366,10 +2410,12 @@ fn run_plan(
         None => runner.detached(),
     };
     let hook = runner.stop_hook();
-    if early.is_none() {
+    if early.is_none() && product.is_none() {
         event(timing, format_args!("serial"));
     }
-    let dev_node = if cache.is_none()
+    let dev_node = if let Some(product) = &product {
+        Some(product.reader())
+    } else if cache.is_none()
         && early.is_none()
         && plans
             .iter()
@@ -2580,6 +2626,11 @@ fn run_plan(
             if !ready_to_run(&waits, &stop) {
                 continue;
             }
+            if let Some(product) = &product
+                && product.starts_at(index)
+            {
+                product.start(scope, &stop);
+            }
             let mut run = || {
                 begin(clock, &plan.step)?;
                 timed(|| {
@@ -2603,6 +2654,8 @@ fn run_plan(
                     early.execute(index, &plan.step, &stop, &ended, clock, run)
                 }))
                 .unwrap_or_else(|_| Some(Err("step panicked".to_owned())))
+            } else if let Some(product) = product.as_ref().filter(|p| p.main == index) {
+                product.run_tests(&plan.step)
             } else {
                 Some(run())
             };
@@ -2674,6 +2727,12 @@ fn run_plan(
     if let Some(early) = early {
         early.collect(&plans, clock, &mut outcomes);
         early.finish();
+    }
+    if let Some(product) = &product
+        && let Some(failure) = product.failure()
+        && let Some(slot) = outcomes.get_mut(product.main)
+    {
+        *slot = Some(failure);
     }
     // Revoke completion before tallying the logical step if inputs moved.
     if let Some(session) = cache
@@ -4136,6 +4195,7 @@ mod tests {
                 super::PoolConfig {
                     bound: 2,
                     beside: None,
+                    product: None,
                     sink: Memory::default().sink(),
                 },
             ),
@@ -4195,6 +4255,7 @@ mod tests {
                 super::PoolConfig {
                     bound: 8,
                     beside: Some(2),
+                    product: None,
                     sink: Memory::default().sink(),
                 },
             ),
@@ -4339,6 +4400,7 @@ mod tests {
         let config = super::PoolConfig {
             bound: 2,
             beside: None,
+            product: None,
             sink: memory.sink(),
         };
         let result = super::run_plan(
@@ -4458,6 +4520,7 @@ mod tests {
         let config = super::PoolConfig {
             bound: 2,
             beside: None,
+            product: None,
             sink: memory.sink(),
         };
         let result = super::run_plan(
@@ -4533,6 +4596,7 @@ mod tests {
         let config = super::PoolConfig {
             bound: 2,
             beside: None,
+            product: None,
             sink: memory.sink(),
         };
         let result = super::run_plan(
@@ -4603,6 +4667,7 @@ mod tests {
             let config = super::PoolConfig {
                 bound: 2,
                 beside: None,
+                product: None,
                 sink: memory.sink(),
             };
             let result = super::run_plan(

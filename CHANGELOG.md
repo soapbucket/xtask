@@ -2,6 +2,11 @@
 
 Releases of xtask, newest first. Each entry names the manifest changes and the changed commands, flags and exit codes a workspace has to know about before it moves its pin. See [docs/releasing.md](docs/releasing.md).
 
+## 0.1.6
+
+- `check pr` builds the test step's binaries beside the product build on a host with at least 32 CPUs and 64 GiB of memory, partial runs (`--only`, `--except`) included. No manifest change; the plan and the result lines stay the same. `XTASK_GATE_SCHEDULE=serial` builds them in turn as before.
+- The crate version is 0.1.6.
+
 ## 0.1.5
 
 - `check batch --only` and `--except` start a state from another head, base or plan over instead of refusing it; `--from` still refuses. A single-step check on a reused checkout no longer fails on the last batch's state.

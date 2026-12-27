@@ -2302,6 +2302,9 @@ fn cargo_spawn_failure_exits_2() -> Result<(), String> {
         .args(["check", "pr", "--base", "HEAD"])
         .current_dir(dir)
         .env("CARGO", "/nonexistent/serverd-no-cargo")
+        // The run log goes in the target directory, which this repository does not ignore. Under
+        // `target/` it would count as a changed file and widen the scope to all.
+        .env("CARGO_TARGET_DIR", dir.join(".git/target"))
         .env_remove("TESTSLOT")
         .output()
         .map_err(|e| e.to_string())?;
@@ -3729,6 +3732,21 @@ fn system_runner_base_file_reads_the_merge_base() -> Result<(), String> {
     Ok(())
 }
 
+/// A `PATH` of one directory that links every program of this process's `PATH` except `kill`.
+fn path_without_kill(bin: &std::path::Path) -> Result<std::ffi::OsString, String> {
+    std::fs::create_dir_all(bin).map_err(|e| e.to_string())?;
+    for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let link = bin.join(entry.file_name());
+            // The first directory wins, as in a search of `PATH`.
+            if entry.file_name() != "kill" && link.symlink_metadata().is_err() {
+                std::os::unix::fs::symlink(entry.path(), link).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(bin.into())
+}
+
 fn dev_node_gate(
     dir: &std::path::Path,
     mode: &str,
@@ -3765,6 +3783,17 @@ build\ *)
     echo build >> .git/build-started
     printf '%s\n' '{"reason":"compiler-artifact","target":{"name":"other"},"executable":"/wrong"}'
     printf '%s\n' '{"reason":"compiler-message","target":{"name":"serverd"},"executable":"/wrong"}'
+    case "$FIXTURE_MODE" in fails|killed|no-kill)
+        # Goes on once the test build has a compiler, or after 5 s when the builds run in turn.
+        tries=0
+        while [ ! -s .git/compiler ] && [ "$tries" -lt 50 ]; do
+            sleep 0.1
+            tries=$((tries + 1))
+        done
+        # The gate itself gets the signal, and nothing it started does.
+        if [ "$FIXTURE_MODE" = killed ]; then kill -TERM "$PPID"; fi
+        exit 1
+    esac
     if [ "$FIXTURE_MODE" != unreported ]; then
         if [ "$FIXTURE_MODE" = valid ]; then
             printf 'built node\n' > "$FIXTURE_ARTIFACT"
@@ -3777,6 +3806,20 @@ build\ *)
     fi
     ;;
 'nextest run')
+    case " $* " in
+    *' --no-run '*)
+        # The build beside the product, on a host large enough: it has no staged node yet.
+        test -z "${EMBER_TEST_NIMBUS:-}"
+        case "$FIXTURE_MODE" in fails|killed|no-kill)
+            # A helper with a new parent and no hold on the output, then the compiler.
+            (sleep 60 < /dev/null > /dev/null 2>&1 & echo $! > .git/helper)
+            sleep 60 &
+            echo $! > .git/compiler
+            wait
+        esac
+        exit 0
+        ;;
+    esac
     case " $* " in
     *' --profile pr '*)
         suite=main
@@ -3796,6 +3839,11 @@ esac
     .map_err(|e| e.to_string())?;
     std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755))
         .map_err(|e| e.to_string())?;
+    let path = if mode == "no-kill" {
+        path_without_kill(&fixture.join("bin"))?
+    } else {
+        std::env::var_os("PATH").unwrap_or_default()
+    };
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         // Plain `check pr` defers the companion on this diff unless it is named (#5840).
         .args(["check", "pr", "--base", "HEAD", "--only", "test,test-lane-mock"])
@@ -3806,6 +3854,7 @@ esac
         .env_remove("EMBER_TEST_NIMBUS")
         .env("FIXTURE_MODE", mode)
         .env_remove("TESTSLOT")
+        .env("PATH", path)
         .output()
         .map_err(|e| e.to_string())?;
     assert!(fixture.join("build-started").is_file(), "{output:?}");
@@ -3845,6 +3894,82 @@ fn steps_share_one_staged_dev_node_until_both_suites_exit() -> Result<(), String
         );
     }
     resumed_batch_node(&["fresh"])
+}
+
+/// Whether `check pr` builds the tests beside the product here: 32 CPUs and 61 GiB.
+fn builds_overlap_here() -> bool {
+    let memory_kib = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            let line = text.lines().find_map(|l| l.strip_prefix("MemTotal:"))?;
+            line.split_whitespace().next()?.parse::<u64>().ok()
+        })
+        .unwrap_or(0);
+    std::thread::available_parallelism().is_ok_and(|cpus| cpus.get() >= 32)
+        && memory_kib >= 61 << 20
+}
+
+/// Runs the gate in `mode` and requires that the test build was up, and that its compiler and
+/// its helper are gone long before their own 60 s are over.
+fn canceled_build(mode: &str) -> Result<std::process::Output, String> {
+    let scratch = scratch_store(mode)?;
+    let dir = &scratch.0;
+    let start = std::time::Instant::now();
+    let (output, _) = dev_node_gate(dir, mode)?;
+    assert!(!output.status.success(), "{output:?}");
+    if !builds_overlap_here() {
+        println!("{mode}: this host builds in turn, so no cancel to check");
+        return Ok(output);
+    }
+    for name in ["compiler", "helper"] {
+        let pid = std::fs::read_to_string(dir.join(".git").join(name))
+            .map_err(|e| format!("the test build never ran: {name}: {e}"))?;
+        // The system reaps a killed process a moment after the gate ends.
+        loop {
+            let alive = Command::new("kill")
+                .args(["-0", pid.trim()])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !alive.status.success() {
+                break;
+            }
+            assert!(start.elapsed().as_secs() < 30, "{name} {pid} still runs");
+            std::thread::park_timeout(std::time::Duration::from_millis(50));
+        }
+    }
+    let seconds = start.elapsed().as_secs();
+    assert!(seconds < 30, "the build ended by itself after {seconds} s");
+    Ok(output)
+}
+
+/// A product build that fails ends the test build beside it with everything it started. On a
+/// smaller host the test build never starts.
+#[test]
+fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
+    let output = canceled_build("fails")?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("step build-test-dev-node: FAIL"),
+        "{output:?}"
+    );
+    assert!(stdout.contains("step test: not run"), "{output:?}");
+    Ok(())
+}
+
+/// The build still ends when no signal can be sent, as at the process limit.
+#[test]
+fn a_cancel_without_a_kill_command_leaves_no_test_compiler() -> Result<(), String> {
+    canceled_build("no-kill").map(drop)
+}
+
+/// A signal to xtask alone ends the test build beside the product build.
+#[test]
+fn a_killed_gate_leaves_no_test_compiler() -> Result<(), String> {
+    use std::os::unix::process::ExitStatusExt as _;
+
+    let output = canceled_build("killed")?;
+    assert_eq!(output.status.signal(), Some(15), "{output:?}");
+    Ok(())
 }
 
 /// The line of a step skipped for a missing tool (#6163).
