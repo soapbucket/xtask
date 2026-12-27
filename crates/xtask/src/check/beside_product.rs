@@ -542,7 +542,7 @@ mod tests {
                 tmp.path().to_owned(),
                 32,
                 None,
-                |_, _, _, limit, ..| {
+                |_, _, _, limit, _, _, _| {
                     assert!(limit.is_some_and(|left| left <= Duration::from_secs(599)));
                     std::thread::park_timeout(Duration::from_millis(50));
                     let end = Instant::now() + Duration::from_millis(50);
