@@ -3732,6 +3732,21 @@ fn system_runner_base_file_reads_the_merge_base() -> Result<(), String> {
     Ok(())
 }
 
+/// A `PATH` of one directory that links every program of this process's `PATH` except `kill`.
+fn path_without_kill(bin: &std::path::Path) -> Result<std::ffi::OsString, String> {
+    std::fs::create_dir_all(bin).map_err(|e| e.to_string())?;
+    for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let link = bin.join(entry.file_name());
+            // The first directory wins, as in a search of `PATH`.
+            if entry.file_name() != "kill" && link.symlink_metadata().is_err() {
+                std::os::unix::fs::symlink(entry.path(), link).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(bin.into())
+}
+
 fn dev_node_gate(
     dir: &std::path::Path,
     mode: &str,
@@ -3768,7 +3783,7 @@ build\ *)
     echo build >> .git/build-started
     printf '%s\n' '{"reason":"compiler-artifact","target":{"name":"other"},"executable":"/wrong"}'
     printf '%s\n' '{"reason":"compiler-message","target":{"name":"serverd"},"executable":"/wrong"}'
-    case "$FIXTURE_MODE" in fails|killed)
+    case "$FIXTURE_MODE" in fails|killed|no-kill)
         # Goes on once the test build has a compiler, or after 5 s when the builds run in turn.
         tries=0
         while [ ! -s .git/compiler ] && [ "$tries" -lt 50 ]; do
@@ -3795,7 +3810,7 @@ build\ *)
     *' --no-run '*)
         # The build beside the product, on a host large enough: it has no staged node yet.
         test -z "${EMBER_TEST_NIMBUS:-}"
-        case "$FIXTURE_MODE" in fails|killed)
+        case "$FIXTURE_MODE" in fails|killed|no-kill)
             # A helper with a new parent and no hold on the output, then the compiler.
             (sleep 60 < /dev/null > /dev/null 2>&1 & echo $! > .git/helper)
             sleep 60 &
@@ -3824,6 +3839,11 @@ esac
     .map_err(|e| e.to_string())?;
     std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755))
         .map_err(|e| e.to_string())?;
+    let path = if mode == "no-kill" {
+        path_without_kill(&fixture.join("bin"))?
+    } else {
+        std::env::var_os("PATH").unwrap_or_default()
+    };
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         // Plain `check pr` defers the companion on this diff unless it is named (#5840).
         .args(["check", "pr", "--base", "HEAD", "--only", "test,test-lane-mock"])
@@ -3834,6 +3854,7 @@ esac
         .env_remove("EMBER_TEST_NIMBUS")
         .env("FIXTURE_MODE", mode)
         .env_remove("TESTSLOT")
+        .env("PATH", path)
         .output()
         .map_err(|e| e.to_string())?;
     assert!(fixture.join("build-started").is_file(), "{output:?}");
@@ -3933,6 +3954,12 @@ fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
     );
     assert!(stdout.contains("step test: not run"), "{output:?}");
     Ok(())
+}
+
+/// The build still ends when no signal can be sent, as at the process limit.
+#[test]
+fn a_cancel_without_a_kill_command_leaves_no_test_compiler() -> Result<(), String> {
+    canceled_build("no-kill").map(drop)
 }
 
 /// A signal to xtask alone ends the test build beside the product build.

@@ -9,7 +9,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -863,45 +863,59 @@ fn kill_target(target: &str) {
     );
 }
 
-/// The process group of a build that runs beside another step. A helper that got a new parent and
-/// closed the build's output is still in the group; one that left it (`setsid`) is not.
+/// The process group of a build that runs beside another step. It ends with the build, with a
+/// cancel and with this process, and takes along a helper that got a new parent and closed the
+/// build's output. A process that left the group (`setsid`), as a compile cache's server does, stays.
 ///
-/// The group's leader is a shell that waits on a pipe from this process. When this process ends
-/// without a word, by an interrupt or a kill, the pipe closes and the shell kills the group. The
-/// terminal's Ctrl-C does not reach the group, and this is how the build ends with the gate.
-struct BuildGroup(Child);
+/// The group's leader is a shell that waits on a pipe from this process and kills the group when
+/// the pipe closes. So the group ends when `kill` cannot be started, and when this process is
+/// interrupted or killed: the terminal's Ctrl-C does not reach the group.
+struct BuildGroup {
+    leader: Child,
+    pipe: Mutex<Option<ChildStdin>>,
+}
 
 impl BuildGroup {
     fn open() -> std::io::Result<Self> {
-        Command::new("/bin/sh")
-            .args(["-c", "read -r line || kill -KILL 0"])
+        let mut leader = Command::new("/bin/sh")
+            .args(["-c", "read -r line; kill -KILL 0"])
             .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .spawn()
-            .map(Self)
+            .spawn()?;
+        let pipe = Mutex::new(leader.stdin.take());
+        Ok(Self { leader, pipe })
     }
 
     fn add(&self, command: &mut Command) -> std::io::Result<()> {
-        let id = i32::try_from(self.0.id()).map_err(std::io::Error::other)?;
+        let id = i32::try_from(self.leader.id()).map_err(std::io::Error::other)?;
         // A read from the terminal would stop a process outside its foreground group.
         command.process_group(id).stdin(Stdio::null());
         Ok(())
     }
 
-    fn kill(&self) {
-        kill_target(&format!("-{}", self.0.id()));
+    /// Ends the group in two ways, since either one can fail. The leader is not reaped yet, so its
+    /// id still names this group.
+    fn end(&self) {
+        kill_target(&format!("-{}", self.leader.id()));
+        self.close();
+    }
+
+    fn close(&self) {
+        drop(
+            self.pipe
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
+        );
     }
 }
 
 impl Drop for BuildGroup {
-    /// Lets the leader go. What a finished build left running stays, as after any other step.
     fn drop(&mut self) {
-        if let Some(mut pipe) = self.0.stdin.take() {
-            drop(pipe.write_all(b"done\n"));
-        }
-        drop(self.0.wait());
+        self.end();
+        drop(self.leader.wait());
     }
 }
 
@@ -977,7 +991,7 @@ fn output_holders(ids: &[&Path]) -> Vec<u32> {
 fn expire_step(pid: u32, outputs: &[&DeadlineOutput], group: Option<&BuildGroup>) {
     kill_step_tree(pid);
     if let Some(group) = group {
-        group.kill();
+        group.end();
     }
     let ids: Vec<&Path> = outputs.iter().map(|out| out.writer_id.as_path()).collect();
     for holder in output_holders(&ids) {
@@ -1633,6 +1647,8 @@ fn run_step_detailed_inner(
             .unwrap_or_else(|_| Err(std::io::Error::other("step supervisor panicked")));
         (captured, summary, status)
     });
+    // Nothing the build started may outlive it, since a later cancel could not reach it.
+    drop(group);
     let (status, timed_out) = status.map_err(|e| format!("{program}: cannot wait: {e}"))?;
     if let Some(full) = options.experiment_disk_full
         && captured.as_ref().map_or_else(
@@ -2107,41 +2123,107 @@ pub fn parse_batch_base(
 mod tests {
     use super::*;
 
-    /// Whether `sleep 60` in `group` ends within 10 s of `end`, although nobody holds its output
-    /// and its parent is gone.
-    fn helper_ends(end: impl FnOnce(&mut BuildGroup)) -> bool {
-        let mut group = BuildGroup::open().unwrap();
-        let mut command = Command::new("/bin/sh");
-        command.args(["-c", "sleep 60 > /dev/null 2>&1 & echo $!"]);
-        group.add(&mut command).unwrap();
-        let out = command.output().unwrap();
-        let helper = String::from_utf8(out.stdout).unwrap();
-        let alive = || {
-            Command::new("kill")
-                .args(["-0", helper.trim()])
-                .stderr(Stdio::null())
-                .status()
-                .unwrap()
-                .success()
-        };
-        assert!(alive());
-        end(&mut group);
+    fn alive(pid: &str) -> bool {
+        Command::new("kill")
+            .args(["-0", pid.trim()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    }
+
+    /// Whether process `pid`, a `sleep 60`, ends within 10 s.
+    fn ends(pid: &str) -> bool {
         let limit = Instant::now() + Duration::from_secs(10);
-        while alive() && Instant::now() < limit {
+        while alive(pid) && Instant::now() < limit {
             std::thread::park_timeout(Duration::from_millis(20));
         }
-        let ended = !alive();
+        let ended = !alive(pid);
         if !ended {
-            kill_process(helper.trim().parse().unwrap());
+            kill_process(pid.trim().parse().unwrap());
         }
         ended
     }
 
     #[test]
-    fn a_build_group_ends_with_its_helpers_on_a_cancel_or_with_xtask() {
-        assert!(helper_ends(|group| group.kill()));
-        // The pipe closes without a word, as when xtask is killed.
-        assert!(helper_ends(|group| drop(group.0.stdin.take())));
+    fn a_closed_pipe_ends_the_build_group() {
+        // As when xtask is killed, or when it cannot start `kill`.
+        let group = BuildGroup::open().unwrap();
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "sleep 60 > /dev/null 2>&1 & echo $!"]);
+        group.add(&mut command).unwrap();
+        let helper = String::from_utf8(command.output().unwrap().stdout).unwrap();
+        assert!(alive(&helper));
+        group.close();
+        assert!(ends(&helper));
+    }
+
+    #[test]
+    fn an_early_build_that_passes_leaves_no_helper() {
+        let dir = crate::tempdir::TempDir::new().unwrap();
+        let script = "sleep 60 < /dev/null > /dev/null 2>&1 & echo $! > helper";
+        let mut step = super::super::drive::cargo_step("test", &["-c", script], None);
+        step.program = Some("/bin/sh");
+        let result = run_train_step(
+            dir.path(),
+            &step,
+            CargoPhase::Build(1),
+            Some(Duration::from_secs(30)),
+            &AtomicBool::new(false),
+            None,
+            (None, None),
+        );
+        assert_eq!(result, Ok(super::super::StepResult::Ok(None)));
+        let helper = std::fs::read_to_string(dir.path().join("helper")).unwrap();
+        assert!(ends(&helper));
+    }
+
+    /// The server a compile cache starts on demand has to outlive the build that started it.
+    #[test]
+    #[ignore = "needs sccache and rustc on PATH"]
+    fn a_compile_cache_server_outlives_the_build_group() {
+        let dir = crate::tempdir::TempDir::new().unwrap();
+        std::fs::File::create(dir.path().join("lib.rs")).unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let sccache = |args: &[&str]| {
+            let mut command = Command::new("sccache");
+            command
+                .args(args)
+                .current_dir(dir.path())
+                .env_clear()
+                .envs(
+                    ["PATH", "HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+                        .into_iter()
+                        .filter_map(|name| Some((name, std::env::var_os(name)?))),
+                )
+                .env("SCCACHE_CONF", "/dev/null")
+                .env("SCCACHE_DIR", dir.path().join("cache"))
+                .env("SCCACHE_SERVER_PORT", port.to_string())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            command
+        };
+        let group = BuildGroup::open().unwrap();
+        let mut compile = sccache(&[
+            "rustc",
+            "--crate-type",
+            "lib",
+            "--emit",
+            "metadata",
+            "lib.rs",
+        ]);
+        group.add(&mut compile).unwrap();
+        assert!(compile.status().unwrap().success());
+        let up = || std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+        assert!(up(), "no server started");
+        drop(group);
+        std::thread::park_timeout(Duration::from_millis(500));
+        assert!(up(), "the server ended with the group");
+        assert!(sccache(&["--stop-server"]).status().unwrap().success());
     }
 
     #[test]
