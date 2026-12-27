@@ -11,9 +11,9 @@ use std::sync::atomic::AtomicBool;
 
 use super::{
     BlockHandle, Blocks, BuildResult, CargoPhase, CargoRun, EarlyBuild, Kind, Outcome, Plan, Role,
-    Runner, Schedule, Step, StepContext, Timing, event, host_memory_gib, resolve_directory,
-    run_train_step, spec, start_build, step_command, step_deadline, stock_build_dirs, timed,
-    within_deadline,
+    Runner, Schedule, Step, StepContext, StepGroup, Timing, event, host_memory_gib,
+    resolve_directory, run_train_step, spec, start_build, step_command, step_deadline, step_groups,
+    stock_build_dirs, timed, within_deadline,
 };
 use crate::check::{DetachedRun, StepResult};
 
@@ -59,9 +59,13 @@ fn needs(step: &Step) -> Needs {
 }
 
 /// The product build and the `tests` step after it, when both run on the chain and the tests may
-/// build that early: they have a deadline, and every step they wait for ends before the product
-/// build starts.
-fn pair(plans: &[Plan], needs: impl Fn(&Step) -> Needs) -> Option<(usize, usize)> {
+/// build that early: they have a deadline, and every step and background group they wait for ends
+/// before the product build starts. `joins` says whether the chain joins a group before a step.
+fn pair(
+    plans: &[Plan],
+    needs: impl Fn(&Step) -> Needs,
+    joins: impl Fn(&str, &str) -> bool,
+) -> Option<(usize, usize)> {
     let only = |role: Role| {
         let mut found = plans
             .iter()
@@ -85,7 +89,20 @@ fn pair(plans: &[Plan], needs: impl Fn(&Step) -> Needs) -> Option<(usize, usize)
         !needs.inputs.contains(&plan.step.name)
             || (index < product && matches!(plan.kind, Kind::Run))
     });
-    (product < main && builds && needs.limited && ready).then_some((product, main))
+    let joined = |group: &StepGroup, last: usize| {
+        // The chain joins a group only at a step after the group's first member.
+        plans.iter().enumerate().any(|(index, plan)| {
+            group.members.first().is_some_and(|&first| first < index)
+                && index <= last
+                && matches!(plan.kind, Kind::Run | Kind::Beside)
+                && joins(group.name, plan.step.name)
+        })
+    };
+    let (groups, _) = step_groups(plans);
+    let groups_ended = groups
+        .iter()
+        .all(|group| joined(group, product) || !joined(group, main));
+    (product < main && builds && needs.limited && ready && groups_ended).then_some((product, main))
 }
 
 /// The target directory `command` builds in: its flag, its own environment, then this process's.
@@ -156,7 +173,7 @@ impl BesideProduct {
         context: Option<Arc<StepContext>>,
         run: CargoRun,
     ) -> Option<Self> {
-        let (product, main) = pair(plans, needs)?;
+        let (product, main) = pair(plans, needs, spec::joins_group_before)?;
         let tests = build_only(&plans.get(main)?.step);
         let command = |step| step_command(&root, step, cfg!(target_os = "macos"));
         if !separate_targets(&root, &command(&plans.get(product)?.step), &command(&tests)) {
@@ -464,7 +481,7 @@ mod tests {
 
     #[test]
     fn only_a_plan_that_runs_both_steps_in_order_overlaps() {
-        let pair = |plans: &[Plan]| pair(plans, needs);
+        let pair = |plans: &[Plan]| pair(plans, needs, |_, _| false);
         assert_eq!(pair(&gate()), Some((0, 2)));
         let mut swapped = gate();
         swapped.swap(0, 2);
@@ -511,11 +528,59 @@ mod tests {
             );
             plans
         };
-        assert_eq!(pair(&gate(), after), Some((0, 2)), "not in this plan");
-        assert_eq!(pair(&with_seed(0, Kind::Run), after), Some((1, 3)));
-        assert_eq!(pair(&with_seed(0, Kind::Beside), after), None);
-        assert_eq!(pair(&with_seed(0, Kind::Detached), after), None);
-        assert_eq!(pair(&with_seed(1, Kind::Run), after), None);
+        assert_eq!(
+            pair(&gate(), after, |_, _| false),
+            Some((0, 2)),
+            "not in this plan"
+        );
+        assert_eq!(
+            pair(&with_seed(0, Kind::Run), after, |_, _| false),
+            Some((1, 3))
+        );
+        assert_eq!(pair(&with_seed(0, Kind::Beside), after, |_, _| false), None);
+        assert_eq!(
+            pair(&with_seed(0, Kind::Detached), after, |_, _| false),
+            None
+        );
+        assert_eq!(pair(&with_seed(1, Kind::Run), after, |_, _| false), None);
+    }
+
+    #[test]
+    fn a_suite_that_waits_for_a_running_group_does_not_build_early() {
+        let member = crate::config::active()
+            .steps
+            .iter()
+            .find(|s| s.role == Some(Role::FeatureMatrix))
+            .unwrap();
+        let group = spec::lookup(&member.name).unwrap().group.unwrap();
+        let with_group = |at: usize| {
+            let mut plans = gate();
+            plans.insert(
+                at,
+                Plan {
+                    step: plan_pr::plain_step(member, 0),
+                    kind: Kind::Beside,
+                },
+            );
+            plans
+        };
+        let before = |steps: &'static [&'static str]| {
+            move |name: &str, step: &str| name == group && steps.contains(&step)
+        };
+        let tests_only = before(&["test"]);
+        assert_eq!(pair(&with_group(0), needs, tests_only), None);
+        assert_eq!(pair(&with_group(1), needs, tests_only), None);
+        // The chain has joined the group when it reaches the product build.
+        let both = before(&["build-test-dev-node", "test"]);
+        assert_eq!(pair(&with_group(0), needs, both), Some((1, 3)));
+        assert_eq!(pair(&with_group(1), needs, both), None);
+        // Nothing waits for the group, or it starts after the tests.
+        assert_eq!(pair(&with_group(0), needs, before(&[])), Some((1, 3)));
+        assert_eq!(pair(&with_group(3), needs, tests_only), Some((0, 2)));
+        // The manifest's own `joins_before` decides in a real plan.
+        let real = |at| pair(&with_group(at), needs, spec::joins_group_before);
+        assert_eq!(real(0), Some((1, 3)));
+        assert_eq!(real(1), None);
     }
 
     #[test]
@@ -526,7 +591,7 @@ mod tests {
             inputs: Vec::new(),
             limited: false,
         };
-        assert_eq!(pair(&gate(), unlimited), None);
+        assert_eq!(pair(&gate(), unlimited, |_, _| false), None);
     }
 
     #[test]

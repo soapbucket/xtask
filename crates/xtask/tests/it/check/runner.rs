@@ -3768,15 +3768,17 @@ build\ *)
     echo build >> .git/build-started
     printf '%s\n' '{"reason":"compiler-artifact","target":{"name":"other"},"executable":"/wrong"}'
     printf '%s\n' '{"reason":"compiler-message","target":{"name":"serverd"},"executable":"/wrong"}'
-    if [ "$FIXTURE_MODE" = fails ]; then
-        # Fails once the test build has a compiler, or after 5 s when the builds run in turn.
+    case "$FIXTURE_MODE" in fails|killed)
+        # Goes on once the test build has a compiler, or after 5 s when the builds run in turn.
         tries=0
         while [ ! -s .git/compiler ] && [ "$tries" -lt 50 ]; do
             sleep 0.1
             tries=$((tries + 1))
         done
+        # The gate itself gets the signal, and nothing it started does.
+        if [ "$FIXTURE_MODE" = killed ]; then kill -TERM "$PPID"; fi
         exit 1
-    fi
+    esac
     if [ "$FIXTURE_MODE" != unreported ]; then
         if [ "$FIXTURE_MODE" = valid ]; then
             printf 'built node\n' > "$FIXTURE_ARTIFACT"
@@ -3793,11 +3795,13 @@ build\ *)
     *' --no-run '*)
         # The build beside the product, on a host large enough: it has no staged node yet.
         test -z "${EMBER_TEST_NIMBUS:-}"
-        if [ "$FIXTURE_MODE" = fails ]; then
+        case "$FIXTURE_MODE" in fails|killed)
+            # A helper with a new parent and no hold on the output, then the compiler.
+            (sleep 60 < /dev/null > /dev/null 2>&1 & echo $! > .git/helper)
             sleep 60 &
             echo $! > .git/compiler
             wait
-        fi
+        esac
         exit 0
         ;;
     esac
@@ -3871,23 +3875,35 @@ fn steps_share_one_staged_dev_node_until_both_suites_exit() -> Result<(), String
     resumed_batch_node(&["fresh"])
 }
 
-/// A product build that fails ends the test build beside it, with the compilers it started. On a
-/// smaller host the test build never starts.
-#[test]
-fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
-    let scratch = scratch_store("fails-beside")?;
+/// Whether `check pr` builds the tests beside the product here: 32 CPUs and 61 GiB.
+fn builds_overlap_here() -> bool {
+    let memory_kib = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            let line = text.lines().find_map(|l| l.strip_prefix("MemTotal:"))?;
+            line.split_whitespace().next()?.parse::<u64>().ok()
+        })
+        .unwrap_or(0);
+    std::thread::available_parallelism().is_ok_and(|cpus| cpus.get() >= 32)
+        && memory_kib >= 61 << 20
+}
+
+/// Runs the gate in `mode` and requires that the test build was up, and that its compiler and
+/// its helper are gone long before their own 60 s are over.
+fn canceled_build(mode: &str) -> Result<std::process::Output, String> {
+    let scratch = scratch_store(mode)?;
     let dir = &scratch.0;
-    let (output, _) = dev_node_gate(dir, "fails")?;
+    let start = std::time::Instant::now();
+    let (output, _) = dev_node_gate(dir, mode)?;
     assert!(!output.status.success(), "{output:?}");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        stdout.contains("step build-test-dev-node: FAIL"),
-        "{output:?}"
-    );
-    assert!(stdout.contains("step test: not run"), "{output:?}");
-    if let Ok(pid) = std::fs::read_to_string(dir.join(".git/compiler")) {
-        // The system reaps the killed process a moment after the gate ends.
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    if !builds_overlap_here() {
+        println!("{mode}: this host builds in turn, so no cancel to check");
+        return Ok(output);
+    }
+    for name in ["compiler", "helper"] {
+        let pid = std::fs::read_to_string(dir.join(".git").join(name))
+            .map_err(|e| format!("the test build never ran: {name}: {e}"))?;
+        // The system reaps a killed process a moment after the gate ends.
         loop {
             let alive = Command::new("kill")
                 .args(["-0", pid.trim()])
@@ -3896,10 +3912,36 @@ fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
             if !alive.status.success() {
                 break;
             }
-            assert!(std::time::Instant::now() < end, "compiler {pid} still runs");
+            assert!(start.elapsed().as_secs() < 30, "{name} {pid} still runs");
             std::thread::park_timeout(std::time::Duration::from_millis(50));
         }
     }
+    let seconds = start.elapsed().as_secs();
+    assert!(seconds < 30, "the build ended by itself after {seconds} s");
+    Ok(output)
+}
+
+/// A product build that fails ends the test build beside it with everything it started. On a
+/// smaller host the test build never starts.
+#[test]
+fn a_failed_product_build_leaves_no_test_compiler() -> Result<(), String> {
+    let output = canceled_build("fails")?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("step build-test-dev-node: FAIL"),
+        "{output:?}"
+    );
+    assert!(stdout.contains("step test: not run"), "{output:?}");
+    Ok(())
+}
+
+/// A signal to xtask alone ends the test build beside the product build.
+#[test]
+fn a_killed_gate_leaves_no_test_compiler() -> Result<(), String> {
+    use std::os::unix::process::ExitStatusExt as _;
+
+    let output = canceled_build("killed")?;
+    assert_eq!(output.status.signal(), Some(15), "{output:?}");
     Ok(())
 }
 

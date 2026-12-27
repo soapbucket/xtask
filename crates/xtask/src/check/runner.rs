@@ -7,6 +7,7 @@ use std::io::{BufRead as _, BufReader, IsTerminal as _, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -849,12 +850,59 @@ pub(crate) fn kill_step_tree(pid: u32) {
 }
 
 fn kill_process(pid: u32) {
+    kill_target(&pid.to_string());
+}
+
+/// `target` is a process id, or a process group's id behind a minus sign.
+fn kill_target(target: &str) {
     drop(
         Command::new("kill")
-            .args(["-KILL", "--", &pid.to_string()])
+            .args(["-KILL", "--", target])
             .stderr(Stdio::null())
             .status(),
     );
+}
+
+/// The process group of a build that runs beside another step. A helper that got a new parent and
+/// closed the build's output is still in the group; one that left it (`setsid`) is not.
+///
+/// The group's leader is a shell that waits on a pipe from this process. When this process ends
+/// without a word, by an interrupt or a kill, the pipe closes and the shell kills the group. The
+/// terminal's Ctrl-C does not reach the group, and this is how the build ends with the gate.
+struct BuildGroup(Child);
+
+impl BuildGroup {
+    fn open() -> std::io::Result<Self> {
+        Command::new("/bin/sh")
+            .args(["-c", "read -r line || kill -KILL 0"])
+            .process_group(0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(Self)
+    }
+
+    fn add(&self, command: &mut Command) -> std::io::Result<()> {
+        let id = i32::try_from(self.0.id()).map_err(std::io::Error::other)?;
+        // A read from the terminal would stop a process outside its foreground group.
+        command.process_group(id).stdin(Stdio::null());
+        Ok(())
+    }
+
+    fn kill(&self) {
+        kill_target(&format!("-{}", self.0.id()));
+    }
+}
+
+impl Drop for BuildGroup {
+    /// Lets the leader go. What a finished build left running stays, as after any other step.
+    fn drop(&mut self) {
+        if let Some(mut pipe) = self.0.stdin.take() {
+            drop(pipe.write_all(b"done\n"));
+        }
+        drop(self.0.wait());
+    }
 }
 
 /// The writer's identity survives descriptor inheritance and reparenting. The reader can
@@ -926,8 +974,11 @@ fn output_holders(ids: &[&Path]) -> Vec<u32> {
         .collect()
 }
 
-fn expire_step(pid: u32, outputs: &[&DeadlineOutput]) {
+fn expire_step(pid: u32, outputs: &[&DeadlineOutput], group: Option<&BuildGroup>) {
     kill_step_tree(pid);
+    if let Some(group) = group {
+        group.kill();
+    }
     let ids: Vec<&Path> = outputs.iter().map(|out| out.writer_id.as_path()).collect();
     for holder in output_holders(&ids) {
         if holder != std::process::id() {
@@ -960,6 +1011,7 @@ fn wait_for_step(
     drained: &Receiver<()>,
     outputs: &[&DeadlineOutput],
     stop: Option<&AtomicBool>,
+    group: Option<&BuildGroup>,
 ) -> std::io::Result<(ExitStatus, bool)> {
     if let Some(stop) = stop {
         let start = Instant::now();
@@ -968,7 +1020,7 @@ fn wait_for_step(
         loop {
             let left = deadline.map(|limit| limit.saturating_sub(start.elapsed()));
             if stop.load(Ordering::SeqCst) || left.is_some_and(|time| time.is_zero()) {
-                expire_step(child.id(), outputs);
+                expire_step(child.id(), outputs, group);
                 return child.wait().map(|status| (status, true));
             }
             let pause = left.map_or(tick, |time| time.min(tick));
@@ -1000,7 +1052,7 @@ fn wait_for_step(
             std::thread::sleep(left.min(Duration::from_millis(10)));
         }
     }
-    expire_step(child.id(), outputs);
+    expire_step(child.id(), outputs, group);
     child.wait().map(|status| (status, true))
 }
 
@@ -1445,7 +1497,6 @@ fn run_step_detailed_inner(
         .target
         .as_ref()
         .map_or_else(|| step.name.to_owned(), |t| format!("{} {t}", step.name));
-    // Stay in the terminal's foreground group so Ctrl-C reaches the step.
     if options.canceled() {
         return Ok(ended(false));
     }
@@ -1503,6 +1554,17 @@ fn run_step_detailed_inner(
         command.env("XTASK_BATCH_EVIDENCE_RUN", run_fields);
         command.env("XTASK_BATCH_EVIDENCE_SHA256", digests);
     }
+    // A step stays in the terminal's foreground group so Ctrl-C reaches it. A build that runs
+    // early has a group of its own, so that canceling it ends everything it started.
+    let group = build_only
+        .then(BuildGroup::open)
+        .transpose()
+        .map_err(|e| format!("{program}: process group: {e}"))?;
+    if let Some(group) = &group {
+        group
+            .add(&mut command)
+            .map_err(|e| format!("{program}: process group: {e}"))?;
+    }
     let mut child = command
         .spawn()
         .map_err(|e| format!("{program}: cannot spawn: {e}"))?;
@@ -1513,14 +1575,14 @@ fn run_step_detailed_inner(
         .filter_map(Option::as_ref)
         .collect();
     if options.canceled() {
-        expire_step(child.id(), &outputs);
+        expire_step(child.id(), &outputs, group.as_ref());
         child
             .wait()
             .map_err(|e| format!("{program}: cannot wait: {e}"))?;
         return Ok(ended(false));
     }
     let Some(mut stderr) = output_reader(tracked_stderr.as_ref(), child.stderr.take()) else {
-        expire_step(child.id(), &outputs);
+        expire_step(child.id(), &outputs, group.as_ref());
         child
             .wait()
             .map_err(|e| format!("{program}: cannot wait: {e}"))?;
@@ -1534,8 +1596,9 @@ fn run_step_detailed_inner(
     let left = deadline.map(|limit| limit.saturating_sub(entered.elapsed()));
     let (captured, summary, status) = std::thread::scope(|scope| {
         let (done_tx, done_rx) = std::sync::mpsc::channel();
-        let stop = options.stop;
-        let waiter = scope.spawn(move || wait_for_step(child, left, &done_rx, &outputs, stop));
+        let (stop, group) = (options.stop, group.as_ref());
+        let waiter =
+            scope.spawn(move || wait_for_step(child, left, &done_rx, &outputs, stop, group));
         let reader = stdout.map(|mut out| {
             let forward = forward.clone();
             let label = &label;
@@ -2043,6 +2106,43 @@ pub fn parse_batch_base(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether `sleep 60` in `group` ends within 10 s of `end`, although nobody holds its output
+    /// and its parent is gone.
+    fn helper_ends(end: impl FnOnce(&mut BuildGroup)) -> bool {
+        let mut group = BuildGroup::open().unwrap();
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "sleep 60 > /dev/null 2>&1 & echo $!"]);
+        group.add(&mut command).unwrap();
+        let out = command.output().unwrap();
+        let helper = String::from_utf8(out.stdout).unwrap();
+        let alive = || {
+            Command::new("kill")
+                .args(["-0", helper.trim()])
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+        };
+        assert!(alive());
+        end(&mut group);
+        let limit = Instant::now() + Duration::from_secs(10);
+        while alive() && Instant::now() < limit {
+            std::thread::park_timeout(Duration::from_millis(20));
+        }
+        let ended = !alive();
+        if !ended {
+            kill_process(helper.trim().parse().unwrap());
+        }
+        ended
+    }
+
+    #[test]
+    fn a_build_group_ends_with_its_helpers_on_a_cancel_or_with_xtask() {
+        assert!(helper_ends(|group| group.kill()));
+        // The pipe closes without a word, as when xtask is killed.
+        assert!(helper_ends(|group| drop(group.0.stdin.take())));
+    }
 
     #[test]
     fn only_beside_docs_use_a_separate_cargo_target() {
